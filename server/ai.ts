@@ -13,46 +13,74 @@ export interface MeetingAnalysis {
   keywords: KeywordData[];
 }
 
+interface SectionSummary {
+  section: string;
+  summary: string;
+  motions: Array<{ motion: string; result: string; proposed_by: string }>;
+  disagreements: Array<{ members_involved: string[]; topic: string; summary: string }>;
+  complaints: Array<{ citizen_name: string; target: string; complaint_summary: string }>;
+}
+
+interface AggregatedSummary {
+  meeting_overview: string;
+  key_topics: string[];
+  motions: string[];
+  notable_disagreements: string[];
+  citizen_concerns: string[];
+  overall_sentiment: string;
+  key_takeaways: string[];
+}
+
+const SYSTEM_PROMPT = 
+  "You are a civic meeting summarization assistant. Be concise, factual, and neutral. " +
+  "The input contains section headers in square brackets like '[5.A. Budget - Smith]'. " +
+  "Use them as context anchors.";
+
 export class AIService {
-  async analyzeMeetingTranscript(transcript: string, meetingTitle: string): Promise<MeetingAnalysis> {
+  private extractSections(transcript: string): Array<{ header: string; body: string }> {
+    const headerPattern = /(\[[0-9]+\.[A-Z].*?\])/g;
+    const parts = transcript.split(headerPattern);
+    const structured: Array<{ header: string; body: string }> = [];
+
+    for (let i = 1; i < parts.length; i += 2) {
+      const header = parts[i].trim();
+      const body = parts[i + 1]?.trim() || "";
+      if (body) {
+        structured.push({ header, body });
+      }
+    }
+
+    if (structured.length === 0) {
+      structured.push({ header: "General Discussion", body: transcript.trim() });
+    }
+
+    return structured;
+  }
+
+  private async summarizeSection(header: string, body: string): Promise<SectionSummary> {
     try {
-      const prompt = `Analyze this government meeting transcript and extract the following information:
+      const prompt = `Summarize the following section from a local government meeting transcript.
+Return JSON with this structure exactly:
 
-Meeting: ${meetingTitle}
-
-Transcript:
-${transcript.slice(0, 15000)}
-
-Please provide a JSON response with:
-1. A concise summary (2-3 sentences) of the main topics discussed
-2. An array of motions with their results and votes (if any)
-3. An array of disagreements between board members (if any)
-4. An array of citizen complaints or public comments (if any)
-5. An array of the top 10-15 most important keywords with their frequency
-
-Format your response as valid JSON matching this structure:
 {
-  "summary": "string",
-  "motions": [{"text": "string", "result": "passed" | "failed", "votes": [{"member": "string", "vote": "yes" | "no" | "abstain"}]}],
-  "disagreements": [{"topic": "string", "members": ["string"], "description": "string"}],
-  "citizenComplaints": [{"speaker": "string", "topic": "string", "summary": "string"}],
-  "keywords": [{"keyword": "string", "count": number}]
-}`;
+  "section": "${header}",
+  "summary": "short summary of this section",
+  "motions": [{"motion": "...", "result": "...", "proposed_by": "..."}],
+  "disagreements": [{"members_involved": ["..."], "topic": "...", "summary": "..."}],
+  "complaints": [{"citizen_name": "...", "target": "...", "complaint_summary": "..."}]
+}
+
+Section text:
+${body.slice(0, 8000)}`;
 
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
         messages: [
-          {
-            role: "system",
-            content: "You are an expert at analyzing government meeting transcripts. Extract structured information and provide it in valid JSON format.",
-          },
-          {
-            role: "user",
-            content: prompt,
-          },
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt },
         ],
         response_format: { type: "json_object" },
-        temperature: 0.3,
+        temperature: 0.2,
       });
 
       const content = completion.choices[0].message.content;
@@ -60,14 +88,144 @@ Format your response as valid JSON matching this structure:
         throw new Error("No response from OpenAI");
       }
 
-      const analysis = JSON.parse(content);
+      const result = JSON.parse(content);
       
       return {
-        summary: analysis.summary || "No summary available",
-        motions: analysis.motions || [],
-        disagreements: analysis.disagreements || [],
-        citizenComplaints: analysis.citizenComplaints || [],
-        keywords: analysis.keywords || [],
+        section: result.section || header,
+        summary: result.summary || "",
+        motions: Array.isArray(result.motions) ? result.motions : [],
+        disagreements: Array.isArray(result.disagreements) ? result.disagreements : [],
+        complaints: Array.isArray(result.complaints) ? result.complaints : [],
+      };
+    } catch (error) {
+      console.error(`Error summarizing section ${header}:`, error);
+      return {
+        section: header,
+        summary: "",
+        motions: [],
+        disagreements: [],
+        complaints: [],
+      };
+    }
+  }
+
+  private async aggregateSectionSummaries(sections: SectionSummary[]): Promise<AggregatedSummary> {
+    try {
+      const prompt = `You are a civic meeting summarization assistant.
+
+You are given a list of section-level JSON summaries (each has keys: section, summary, motions, disagreements, complaints).
+Combine them into one unified JSON summary with the following structure:
+
+{
+  "meeting_overview": "2-3 sentence overall summary of main themes",
+  "key_topics": ["list of key themes discussed"],
+  "motions": ["concise combined list of motions and results"],
+  "notable_disagreements": ["short summaries of significant disagreements"],
+  "citizen_concerns": ["summary of public comments or directed complaints"],
+  "overall_sentiment": "short phrase (e.g. 'contentious', 'cooperative', 'neutral')",
+  "key_takeaways": ["3-5 bullet points of highlights or policy decisions"]
+}
+
+Here are the section summaries:
+${JSON.stringify(sections, null, 2)}`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt },
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.2,
+      });
+
+      const content = completion.choices[0].message.content;
+      if (!content) {
+        throw new Error("No response from OpenAI");
+      }
+
+      const result = JSON.parse(content);
+
+      return {
+        meeting_overview: result.meeting_overview || "",
+        key_topics: Array.isArray(result.key_topics) ? result.key_topics : [],
+        motions: Array.isArray(result.motions) ? result.motions : [],
+        notable_disagreements: Array.isArray(result.notable_disagreements) ? result.notable_disagreements : [],
+        citizen_concerns: Array.isArray(result.citizen_concerns) ? result.citizen_concerns : [],
+        overall_sentiment: result.overall_sentiment || "neutral",
+        key_takeaways: Array.isArray(result.key_takeaways) ? result.key_takeaways : [],
+      };
+    } catch (error) {
+      console.error("Error aggregating summaries:", error);
+      return {
+        meeting_overview: "",
+        key_topics: [],
+        motions: [],
+        notable_disagreements: [],
+        citizen_concerns: [],
+        overall_sentiment: "neutral",
+        key_takeaways: [],
+      };
+    }
+  }
+
+  async analyzeMeetingTranscript(transcript: string, meetingTitle: string): Promise<MeetingAnalysis> {
+    try {
+      console.log(`Analyzing transcript for: ${meetingTitle}`);
+      
+      const sections = this.extractSections(transcript);
+      console.log(`  Found ${sections.length} sections`);
+      
+      const sectionSummaries: SectionSummary[] = [];
+      for (const { header, body } of sections) {
+        console.log(`  Summarizing section: ${header}`);
+        const summary = await this.summarizeSection(header, body);
+        sectionSummaries.push(summary);
+      }
+
+      console.log(`  Aggregating ${sectionSummaries.length} section summaries...`);
+      const aggregated = await this.aggregateSectionSummaries(sectionSummaries);
+
+      const allMotions: Motion[] = [];
+      const allDisagreements: Disagreement[] = [];
+      const allComplaints: CitizenComplaint[] = [];
+
+      sectionSummaries.forEach(section => {
+        section.motions.forEach(m => {
+          allMotions.push({
+            text: m.motion,
+            result: m.result.toLowerCase().includes("pass") ? "passed" : "failed",
+            votes: m.proposed_by ? [{ member: m.proposed_by, vote: "yes" }] : [],
+          });
+        });
+
+        section.disagreements.forEach(d => {
+          allDisagreements.push({
+            topic: d.topic,
+            members: d.members_involved,
+            description: d.summary,
+          });
+        });
+
+        section.complaints.forEach(c => {
+          allComplaints.push({
+            speaker: c.citizen_name,
+            topic: c.target,
+            summary: c.complaint_summary,
+          });
+        });
+      });
+
+      const keywords = this.extractKeywords(transcript);
+
+      console.log(`  Analysis complete: ${allMotions.length} motions, ${allDisagreements.length} disagreements, ${allComplaints.length} complaints`);
+
+      return {
+        summary: aggregated.meeting_overview || "No summary available",
+        motions: allMotions,
+        disagreements: allDisagreements,
+        citizenComplaints: allComplaints,
+        keywords,
       };
     } catch (error) {
       console.error("Error analyzing transcript:", error);
