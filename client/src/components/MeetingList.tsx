@@ -36,55 +36,59 @@ export function MeetingList({
   return (
     <div className="space-y-4">
       {meetings.map((meeting) => (
-        <Card
+        <div
           key={meeting.id}
-          className={`cursor-pointer transition-colors hover-elevate active-elevate-2 ${
-            selectedMeetingId === meeting.id
-              ? "bg-accent"
-              : ""
-          }`}
           onClick={() => onSelectMeeting(meeting.id)}
           data-testid={`card-meeting-${meeting.id}`}
+          className="cursor-pointer"
         >
-          <CardHeader className="pb-3">
-            <div className="flex items-start justify-between gap-2">
-              <CardTitle className="text-lg font-semibold">
-                {meeting.title}
-              </CardTitle>
-              <Badge variant="secondary" className="shrink-0">
-                <Calendar className="h-3 w-3 mr-1" />
-                {format(meeting.date, "MMM d, yyyy")}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {meeting.summary && (
-              <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
-                {meeting.summary}
-              </p>
-            )}
-            <div className="flex gap-3 text-xs text-muted-foreground">
-              {meeting.motionCount !== undefined && (
-                <span className="flex items-center gap-1">
-                  <Users className="h-3 w-3" />
-                  {meeting.motionCount} motions
-                </span>
+          <Card
+            className={`transition-colors hover-elevate active-elevate-2 ${
+              selectedMeetingId === meeting.id
+                ? "bg-accent"
+                : ""
+            }`}
+          >
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between gap-2">
+                <CardTitle className="text-lg font-semibold">
+                  {meeting.title}
+                </CardTitle>
+                <Badge variant="secondary" className="shrink-0 pointer-events-none">
+                  <Calendar className="h-3 w-3 mr-1" />
+                  {format(meeting.date, "MMM d, yyyy")}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {meeting.summary && (
+                <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
+                  {meeting.summary}
+                </p>
               )}
-              {meeting.disagreementCount !== undefined && meeting.disagreementCount > 0 && (
-                <span className="flex items-center gap-1">
-                  <MessageSquare className="h-3 w-3" />
-                  {meeting.disagreementCount} disagreements
-                </span>
-              )}
-              {meeting.complaintCount !== undefined && meeting.complaintCount > 0 && (
-                <span className="flex items-center gap-1">
-                  <MessageSquare className="h-3 w-3" />
-                  {meeting.complaintCount} complaints
-                </span>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+              <div className="flex gap-3 text-xs text-muted-foreground">
+                {meeting.motionCount !== undefined && (
+                  <span className="flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {meeting.motionCount} motions
+                  </span>
+                )}
+                {meeting.disagreementCount !== undefined && meeting.disagreementCount > 0 && (
+                  <span className="flex items-center gap-1">
+                    <MessageSquare className="h-3 w-3" />
+                    {meeting.disagreementCount} disagreements
+                  </span>
+                )}
+                {meeting.complaintCount !== undefined && meeting.complaintCount > 0 && (
+                  <span className="flex items-center gap-1">
+                    <MessageSquare className="h-3 w-3" />
+                    {meeting.complaintCount} complaints
+                  </span>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       ))}
     </div>
   );
