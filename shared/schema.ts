@@ -56,10 +56,8 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 export interface Motion {
   text: string;
   result: "passed" | "failed";
-  votes: {
-    member: string;
-    vote: "yes" | "no" | "abstain";
-  }[];
+  proposedBy: string;
+  voteTally: string;
 }
 
 export interface Disagreement {

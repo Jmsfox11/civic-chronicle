@@ -15,10 +15,8 @@ import { format } from "date-fns";
 interface Motion {
   text: string;
   result: "passed" | "failed";
-  votes: {
-    member: string;
-    vote: "yes" | "no" | "abstain";
-  }[];
+  proposedBy: string;
+  voteTally: string;
 }
 
 interface Disagreement {
@@ -96,30 +94,19 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Member</TableHead>
-                        <TableHead>Vote</TableHead>
+                        <TableHead>Proposed By</TableHead>
+                        <TableHead>Vote Tally</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {motion.votes.map((vote, vIdx) => (
-                        <TableRow key={vIdx}>
-                          <TableCell className="font-medium">{vote.member}</TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                vote.vote === "yes"
-                                  ? "default"
-                                  : vote.vote === "no"
-                                  ? "destructive"
-                                  : "secondary"
-                              }
-                              className="text-xs"
-                            >
-                              {vote.vote}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      <TableRow>
+                        <TableCell className="font-medium" data-testid={`text-proposed-by-${idx}`}>
+                          {motion.proposedBy}
+                        </TableCell>
+                        <TableCell data-testid={`text-vote-tally-${idx}`}>
+                          <span className="text-sm">{motion.voteTally}</span>
+                        </TableCell>
+                      </TableRow>
                     </TableBody>
                   </Table>
                   {idx < meeting.motions.length - 1 && <Separator />}

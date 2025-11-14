@@ -16,7 +16,7 @@ export interface MeetingAnalysis {
 interface SectionSummary {
   section: string;
   summary: string;
-  motions: Array<{ motion: string; result: string; proposed_by: string }>;
+  motions: Array<{ motion: string; result: string; proposed_by: string; vote_tally: string }>;
   disagreements: Array<{ members_involved: string[]; topic: string; summary: string }>;
   complaints: Array<{ citizen_name: string; target: string; complaint_summary: string }>;
 }
@@ -96,15 +96,18 @@ Return JSON with this structure exactly:
 {
   "section": "${header}",
   "summary": "short summary of this section",
-  "motions": [{"motion": "description of the motion", "result": "passed OR failed", "proposed_by": "member name if mentioned"}],
+  "motions": [{"motion": "description of the motion", "result": "passed OR failed", "proposed_by": "member name if mentioned", "vote_tally": "numerical vote count like 4-1, 5-0, 3-2, or unanimous"}],
   "disagreements": [{"members_involved": ["member1", "member2"], "topic": "topic of disagreement", "summary": "brief description"}],
   "complaints": [{"citizen_name": "speaker name", "target": "who/what the complaint is about", "complaint_summary": "brief summary"}]
 }
 
-IMPORTANT: For each motion's "result" field, use ONLY the exact words "passed" or "failed". 
-- Use "passed" if the motion was approved, adopted, carried, or received majority support
-- Use "failed" if the motion was rejected, denied, tabled, or did not receive majority support
-- If you cannot determine the result, use "passed"
+IMPORTANT: 
+- For each motion's "result" field, use ONLY the exact words "passed" or "failed". 
+  - Use "passed" if the motion was approved, adopted, carried, or received majority support
+  - Use "failed" if the motion was rejected, denied, tabled, or did not receive majority support
+  - If you cannot determine the result, use "passed"
+- For "vote_tally", provide the numerical vote count if available (e.g., "4-1", "5-0", "3-2") or descriptive text (e.g., "unanimous", "voice vote")
+  - If no vote tally is mentioned, use "Not recorded"
 
 Section text:
 ${body.slice(0, 8000)}`;
@@ -231,7 +234,8 @@ ${JSON.stringify(sections, null, 2)}`;
           allMotions.push({
             text: m.motion,
             result: this.normalizeMotionResult(m.result),
-            votes: m.proposed_by ? [{ member: m.proposed_by, vote: "yes" }] : [],
+            proposedBy: m.proposed_by || "Unknown",
+            voteTally: m.vote_tally || "Not recorded",
           });
         });
 
