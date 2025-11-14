@@ -1,18 +1,81 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, jsonb, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+export const counties = pgTable("counties", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  name: text("name").notNull(),
+  swagitBaseUrl: text("swagit_base_url").notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const meetingTypes = pgTable("meeting_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  countyId: varchar("county_id").notNull(),
+  name: text("name").notNull(),
+  swagitViewId: text("swagit_view_id").notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const meetings = pgTable("meetings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  meetingTypeId: varchar("meeting_type_id").notNull(),
+  title: text("title").notNull(),
+  date: timestamp("date").notNull(),
+  swagitVideoId: text("swagit_video_id").notNull(),
+  transcriptUrl: text("transcript_url").notNull(),
+  transcript: text("transcript"),
+  summary: text("summary"),
+  motions: jsonb("motions"),
+  disagreements: jsonb("disagreements"),
+  citizenComplaints: jsonb("citizen_complaints"),
+  keywords: jsonb("keywords"),
+  processedAt: timestamp("processed_at"),
+});
+
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertCountySchema = createInsertSchema(counties).omit({ id: true });
+export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true });
+export const insertMeetingSchema = createInsertSchema(meetings).omit({ id: true });
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
+
+export type InsertCounty = z.infer<typeof insertCountySchema>;
+export type County = typeof counties.$inferSelect;
+export type InsertMeetingType = z.infer<typeof insertMeetingTypeSchema>;
+export type MeetingType = typeof meetingTypes.$inferSelect;
+export type InsertMeeting = z.infer<typeof insertMeetingSchema>;
+export type Meeting = typeof meetings.$inferSelect;
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+
+export interface Motion {
+  text: string;
+  result: "passed" | "failed";
+  votes: {
+    member: string;
+    vote: "yes" | "no" | "abstain";
+  }[];
+}
+
+export interface Disagreement {
+  topic: string;
+  members: string[];
+  description: string;
+}
+
+export interface CitizenComplaint {
+  speaker: string;
+  topic: string;
+  summary: string;
+  timestamp?: string;
+}
+
+export interface KeywordData {
+  keyword: string;
+  count: number;
+}
