@@ -57,6 +57,37 @@ export class AIService {
     return structured;
   }
 
+  private normalizeMotionResult(result: string): "passed" | "failed" {
+    const normalized = result.toLowerCase().trim();
+    
+    const passingTerms = [
+      'pass', 'passed', 'approve', 'approved', 'adopt', 'adopted',
+      'carry', 'carried', 'unanimous', 'yes', 'aye', 'ayes',
+      'consent', 'accepted', 'affirm', 'affirmed', 'ratify', 'ratified'
+    ];
+    
+    const failingTerms = [
+      'fail', 'failed', 'deny', 'denied', 'reject', 'rejected',
+      'table', 'tabled', 'postpone', 'postponed', 'withdraw', 'withdrawn',
+      'no', 'nay', 'nays', 'defeat', 'defeated'
+    ];
+    
+    for (const term of passingTerms) {
+      if (normalized.includes(term)) {
+        return 'passed';
+      }
+    }
+    
+    for (const term of failingTerms) {
+      if (normalized.includes(term)) {
+        return 'failed';
+      }
+    }
+    
+    console.warn(`Could not classify motion result: "${result}" - defaulting to "passed"`);
+    return 'passed';
+  }
+
   private async summarizeSection(header: string, body: string): Promise<SectionSummary> {
     try {
       const prompt = `Summarize the following section from a local government meeting transcript.
@@ -65,10 +96,15 @@ Return JSON with this structure exactly:
 {
   "section": "${header}",
   "summary": "short summary of this section",
-  "motions": [{"motion": "...", "result": "...", "proposed_by": "..."}],
-  "disagreements": [{"members_involved": ["..."], "topic": "...", "summary": "..."}],
-  "complaints": [{"citizen_name": "...", "target": "...", "complaint_summary": "..."}]
+  "motions": [{"motion": "description of the motion", "result": "passed OR failed", "proposed_by": "member name if mentioned"}],
+  "disagreements": [{"members_involved": ["member1", "member2"], "topic": "topic of disagreement", "summary": "brief description"}],
+  "complaints": [{"citizen_name": "speaker name", "target": "who/what the complaint is about", "complaint_summary": "brief summary"}]
 }
+
+IMPORTANT: For each motion's "result" field, use ONLY the exact words "passed" or "failed". 
+- Use "passed" if the motion was approved, adopted, carried, or received majority support
+- Use "failed" if the motion was rejected, denied, tabled, or did not receive majority support
+- If you cannot determine the result, use "passed"
 
 Section text:
 ${body.slice(0, 8000)}`;
@@ -194,7 +230,7 @@ ${JSON.stringify(sections, null, 2)}`;
         section.motions.forEach(m => {
           allMotions.push({
             text: m.motion,
-            result: m.result.toLowerCase().includes("pass") ? "passed" : "failed",
+            result: this.normalizeMotionResult(m.result),
             votes: m.proposed_by ? [{ member: m.proposed_by, vote: "yes" }] : [],
           });
         });
