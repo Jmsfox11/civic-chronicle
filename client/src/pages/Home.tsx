@@ -160,8 +160,8 @@ export default function Home() {
           </TabsList>
         </div>
 
-        <div className="flex-1 overflow-hidden">
-          <TabsContent value="meetings" className="mt-0 h-full">
+        <div className="flex-1 overflow-hidden flex flex-col">
+          <TabsContent value="meetings" className="mt-0 flex-1 flex flex-col overflow-hidden">
             {meetingsLoading ? (
               <div className="flex items-center justify-center h-64">
                 <p className="text-muted-foreground">Loading meetings...</p>
@@ -175,10 +175,10 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 h-full overflow-hidden">
-                <div className="lg:col-span-1 flex flex-col overflow-hidden">
-                  <h3 className="text-lg font-semibold mb-4">Recent Meetings</h3>
-                  <div className="overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 flex-1 overflow-hidden">
+                <div className="lg:col-span-1 flex flex-col min-h-0">
+                  <h3 className="text-lg font-semibold mb-4 flex-shrink-0">Recent Meetings</h3>
+                  <div className="overflow-y-auto flex-1 min-h-0">
                     <MeetingList
                       meetings={meetingListData}
                       selectedMeetingId={selectedMeetingId}
@@ -186,9 +186,9 @@ export default function Home() {
                     />
                   </div>
                 </div>
-                <div className="lg:col-span-2 flex flex-col overflow-hidden">
+                <div className="lg:col-span-2 flex flex-col min-h-0">
                   {fullMeetingData ? (
-                    <div className="overflow-y-auto flex-1">
+                    <div className="overflow-y-auto flex-1 min-h-0">
                       <MeetingDetail meeting={fullMeetingData} />
                     </div>
                   ) : (
