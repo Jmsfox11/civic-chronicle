@@ -38,10 +38,10 @@ export function MeetingList({
       {meetings.map((meeting) => (
         <Card
           key={meeting.id}
-          className={`cursor-pointer transition-colors hover-elevate active-elevate-2 border-l-4 ${
+          className={`cursor-pointer transition-colors hover-elevate active-elevate-2 ${
             selectedMeetingId === meeting.id
-              ? "border-l-primary"
-              : "border-l-transparent"
+              ? "bg-accent"
+              : ""
           }`}
           onClick={() => onSelectMeeting(meeting.id)}
           data-testid={`card-meeting-${meeting.id}`}

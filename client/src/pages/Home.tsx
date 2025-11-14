@@ -160,7 +160,7 @@ export default function Home() {
           </TabsList>
         </div>
 
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-hidden">
           <TabsContent value="meetings" className="mt-0 h-full">
             {meetingsLoading ? (
               <div className="flex items-center justify-center h-64">
@@ -175,18 +175,22 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 h-full">
-                <div className="lg:col-span-1 overflow-auto">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 h-full overflow-hidden">
+                <div className="lg:col-span-1 flex flex-col overflow-hidden">
                   <h3 className="text-lg font-semibold mb-4">Recent Meetings</h3>
-                  <MeetingList
-                    meetings={meetingListData}
-                    selectedMeetingId={selectedMeetingId}
-                    onSelectMeeting={setSelectedMeetingId}
-                  />
+                  <div className="overflow-y-auto flex-1">
+                    <MeetingList
+                      meetings={meetingListData}
+                      selectedMeetingId={selectedMeetingId}
+                      onSelectMeeting={setSelectedMeetingId}
+                    />
+                  </div>
                 </div>
-                <div className="lg:col-span-2 overflow-auto">
+                <div className="lg:col-span-2 flex flex-col overflow-hidden">
                   {fullMeetingData ? (
-                    <MeetingDetail meeting={fullMeetingData} />
+                    <div className="overflow-y-auto flex-1">
+                      <MeetingDetail meeting={fullMeetingData} />
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-64">
                       <p className="text-muted-foreground">Select a meeting to view details</p>
