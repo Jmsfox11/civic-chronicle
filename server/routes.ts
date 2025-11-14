@@ -1,13 +1,279 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { scraper } from "./scraper";
+import { aiService } from "./ai";
+import { z } from "zod";
+import cron from "node-cron";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.get("/api/counties", async (req, res) => {
+    try {
+      const counties = await storage.getAllCounties();
+      res.json(counties);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch counties" });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get("/api/counties/:countyId/meeting-types", async (req, res) => {
+    try {
+      const meetingTypes = await storage.getMeetingTypesByCounty(req.params.countyId);
+      res.json(meetingTypes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch meeting types" });
+    }
+  });
+
+  app.get("/api/meeting-types/:typeId/meetings", async (req, res) => {
+    try {
+      const meetings = await storage.getMeetingsByType(req.params.typeId);
+      res.json(meetings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch meetings" });
+    }
+  });
+
+  app.get("/api/meetings/:id", async (req, res) => {
+    try {
+      const meeting = await storage.getMeeting(req.params.id);
+      if (!meeting) {
+        return res.status(404).json({ error: "Meeting not found" });
+      }
+      res.json(meeting);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch meeting" });
+    }
+  });
+
+  app.get("/api/meetings", async (req, res) => {
+    try {
+      const meetings = await storage.getAllMeetings();
+      res.json(meetings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch meetings" });
+    }
+  });
+
+  app.post("/api/keywords/search", async (req, res) => {
+    try {
+      const { keyword } = req.body;
+      if (!keyword) {
+        return res.status(400).json({ error: "Keyword required" });
+      }
+
+      const meetings = await storage.getAllMeetings();
+      const results = meetings
+        .filter(m => m.transcript && m.transcript.toLowerCase().includes(keyword.toLowerCase()))
+        .map(m => {
+          const count = (m.transcript?.toLowerCase().match(new RegExp(keyword.toLowerCase(), 'g')) || []).length;
+          return {
+            meetingId: m.id,
+            meetingDate: m.date.toISOString().split('T')[0],
+            meetingTitle: m.title,
+            count,
+          };
+        })
+        .filter(r => r.count > 0)
+        .sort((a, b) => new Date(a.meetingDate).getTime() - new Date(b.meetingDate).getTime());
+
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to search keywords" });
+    }
+  });
+
+  app.get("/api/keywords/top", async (req, res) => {
+    try {
+      const meetings = await storage.getAllMeetings();
+      const allKeywords = new Map<string, number>();
+
+      meetings.forEach(meeting => {
+        if (meeting.keywords && Array.isArray(meeting.keywords)) {
+          meeting.keywords.forEach((kw: any) => {
+            const current = allKeywords.get(kw.keyword) || 0;
+            allKeywords.set(kw.keyword, current + kw.count);
+          });
+        }
+      });
+
+      const topKeywords = Array.from(allKeywords.entries())
+        .map(([keyword, totalCount]) => ({ keyword, totalCount }))
+        .sort((a, b) => b.totalCount - a.totalCount)
+        .slice(0, 10);
+
+      res.json(topKeywords);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch top keywords" });
+    }
+  });
+
+  app.get("/api/chat/messages", async (req, res) => {
+    try {
+      const messages = await storage.getChatMessages();
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/chat/messages", async (req, res) => {
+    try {
+      const { content } = req.body;
+      if (!content) {
+        return res.status(400).json({ error: "Message content required" });
+      }
+
+      const userMessage = await storage.createChatMessage({
+        role: "user",
+        content,
+      });
+
+      const meetings = await storage.getAllMeetings();
+      const meetingContext = meetings
+        .slice(0, 5)
+        .map(m => `Meeting: ${m.title} (${m.date.toISOString().split('T')[0]})\nSummary: ${m.summary || 'N/A'}\n`)
+        .join('\n');
+
+      const chatHistory = await storage.getChatMessages();
+      const messages = chatHistory.map(m => ({ role: m.role, content: m.content }));
+
+      const response = await aiService.chatWithMeetings(messages, meetingContext);
+
+      const assistantMessage = await storage.createChatMessage({
+        role: "assistant",
+        content: response,
+      });
+
+      res.json({ userMessage, assistantMessage });
+    } catch (error) {
+      console.error("Chat error:", error);
+      res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
+
+  app.delete("/api/chat/messages", async (req, res) => {
+    try {
+      await storage.clearChatHistory();
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to clear chat history" });
+    }
+  });
+
+  app.post("/api/sync", async (req, res) => {
+    try {
+      console.log("Starting manual sync...");
+      await syncMeetings();
+      res.json({ success: true, message: "Sync completed" });
+    } catch (error) {
+      console.error("Sync error:", error);
+      res.status(500).json({ error: "Failed to sync meetings" });
+    }
+  });
+
+  async function syncMeetings() {
+    try {
+      console.log("Syncing meetings from Swagit...");
+      
+      const counties = await storage.getAllCounties();
+      if (counties.length === 0) {
+        console.log("No counties configured, skipping sync");
+        return;
+      }
+
+      for (const county of counties) {
+        const meetingTypes = await storage.getMeetingTypesByCounty(county.id);
+        
+        for (const meetingType of meetingTypes) {
+          console.log(`Fetching meetings for ${county.name} - ${meetingType.name}`);
+          
+          const scrapedMeetings = await scraper.fetchMeetingList(
+            county.swagitBaseUrl,
+            meetingType.swagitViewId,
+            12
+          );
+
+          const existingMeetings = await storage.getMeetingsByType(meetingType.id);
+          const existingVideoIds = new Set(existingMeetings.map(m => m.swagitVideoId));
+
+          for (const scraped of scrapedMeetings) {
+            if (existingVideoIds.has(scraped.swagitVideoId)) {
+              console.log(`Meeting ${scraped.swagitVideoId} already exists, skipping`);
+              continue;
+            }
+
+            console.log(`Processing new meeting: ${scraped.title}`);
+            
+            const transcript = await scraper.fetchTranscript(scraped.transcriptUrl);
+            
+            const analysis = await aiService.analyzeMeetingTranscript(transcript, scraped.title);
+
+            await storage.createMeeting({
+              meetingTypeId: meetingType.id,
+              title: scraped.title,
+              date: scraped.date,
+              swagitVideoId: scraped.swagitVideoId,
+              transcriptUrl: scraped.transcriptUrl,
+              transcript,
+              summary: analysis.summary,
+              motions: analysis.motions as any,
+              disagreements: analysis.disagreements as any,
+              citizenComplaints: analysis.citizenComplaints as any,
+              keywords: analysis.keywords as any,
+              processedAt: new Date(),
+            });
+
+            console.log(`Processed meeting: ${scraped.title}`);
+          }
+        }
+      }
+
+      console.log("Sync completed successfully");
+    } catch (error) {
+      console.error("Error during sync:", error);
+      throw error;
+    }
+  }
+
+  cron.schedule('0 0 * * 0', async () => {
+    console.log("Running weekly sync at", new Date().toISOString());
+    try {
+      await syncMeetings();
+    } catch (error) {
+      console.error("Weekly sync failed:", error);
+    }
+  });
+
+  app.post("/api/init", async (req, res) => {
+    try {
+      const { countyName, swagitBaseUrl, meetingTypes } = req.body;
+
+      if (!countyName || !swagitBaseUrl || !meetingTypes || !Array.isArray(meetingTypes)) {
+        return res.status(400).json({ error: "Invalid initialization data" });
+      }
+
+      const county = await storage.createCounty({
+        name: countyName,
+        swagitBaseUrl,
+      });
+
+      for (const mt of meetingTypes) {
+        await storage.createMeetingType({
+          countyId: county.id,
+          name: mt.name,
+          swagitViewId: mt.swagitViewId,
+        });
+      }
+
+      await syncMeetings();
+
+      res.json({ success: true, county });
+    } catch (error) {
+      console.error("Init error:", error);
+      res.status(500).json({ error: "Failed to initialize" });
+    }
+  });
 
   const httpServer = createServer(app);
 
