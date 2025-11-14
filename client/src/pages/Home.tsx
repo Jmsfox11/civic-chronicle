@@ -175,10 +175,10 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 flex-1 overflow-hidden">
-                <div className="lg:col-span-1 flex flex-col min-h-0">
+              <div className="flex flex-col lg:flex-row gap-6 p-6 flex-1 min-h-0">
+                <div className="lg:w-1/3 flex flex-col min-h-0">
                   <h3 className="text-lg font-semibold mb-4 flex-shrink-0">Recent Meetings</h3>
-                  <div className="overflow-y-auto flex-1 min-h-0">
+                  <div className="overflow-y-auto flex-1 min-h-0 pr-2">
                     <MeetingList
                       meetings={meetingListData}
                       selectedMeetingId={selectedMeetingId}
@@ -186,9 +186,9 @@ export default function Home() {
                     />
                   </div>
                 </div>
-                <div className="lg:col-span-2 flex flex-col min-h-0">
+                <div className="lg:w-2/3 flex flex-col min-h-0">
                   {fullMeetingData ? (
-                    <div className="overflow-y-auto flex-1 min-h-0">
+                    <div className="overflow-y-auto flex-1 min-h-0 pr-2">
                       <MeetingDetail meeting={fullMeetingData} />
                     </div>
                   ) : (
