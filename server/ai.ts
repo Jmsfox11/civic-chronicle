@@ -106,7 +106,11 @@ IMPORTANT:
   - Use "passed" if the motion was approved, adopted, carried, or received majority support
   - Use "failed" if the motion was rejected, denied, tabled, or did not receive majority support
   - If you cannot determine the result, use "passed"
-- For "vote_tally", provide the numerical vote count if available (e.g., "4-1", "5-0", "3-2") or descriptive text (e.g., "unanimous", "voice vote")
+- For "vote_tally", provide the vote count:
+  - If approved unanimously, use "Approved unanimously"
+  - If rejected unanimously, use "Rejected unanimously"
+  - If numerical vote count is available, use format like "4-1", "5-0", "3-2"
+  - If voice vote or other method, use descriptive text like "Voice vote"
   - If no vote tally is mentioned, use "Not recorded"
 
 Section text:
