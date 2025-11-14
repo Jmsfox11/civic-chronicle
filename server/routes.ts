@@ -247,18 +247,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/init", async (req, res) => {
     try {
+      console.log("Init called with body:", req.body);
       const { countyName, swagitBaseUrl, meetingTypes } = req.body;
 
       if (!countyName || !swagitBaseUrl || !meetingTypes || !Array.isArray(meetingTypes)) {
         return res.status(400).json({ error: "Invalid initialization data" });
       }
 
+      console.log("Creating county:", countyName);
       const county = await storage.createCounty({
         name: countyName,
         swagitBaseUrl,
       });
 
       for (const mt of meetingTypes) {
+        console.log("Creating meeting type:", mt.name);
         await storage.createMeetingType({
           countyId: county.id,
           name: mt.name,
@@ -266,7 +269,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      console.log("Starting sync...");
       await syncMeetings();
+      console.log("Sync complete");
 
       res.json({ success: true, county });
     } catch (error) {

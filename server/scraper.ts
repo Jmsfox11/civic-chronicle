@@ -12,6 +12,8 @@ export class SwagitScraper {
   async fetchMeetingList(baseUrl: string, viewId: string, limit = 12): Promise<ScrapedMeeting[]> {
     try {
       const url = `${baseUrl}/views/${viewId}/`;
+      console.log(`Fetching meeting list from: ${url}`);
+      
       const response = await axios.get(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; MeetingTracker/1.0)',
@@ -20,6 +22,8 @@ export class SwagitScraper {
 
       const $ = cheerio.load(response.data);
       const meetings: ScrapedMeeting[] = [];
+
+      console.log(`Parsing HTML, found ${$('tr').length} table rows`);
 
       $('tr').each((_, row) => {
         const $row = $(row);
@@ -35,6 +39,7 @@ export class SwagitScraper {
             const parsedDate = this.parseDate(dateText);
             
             if (parsedDate) {
+              console.log(`Found meeting: ${title} (${dateText}) - Video ID: ${videoId}`);
               meetings.push({
                 title,
                 date: parsedDate,
@@ -46,6 +51,8 @@ export class SwagitScraper {
         }
       });
 
+      console.log(`Total meetings found: ${meetings.length}`);
+      
       return meetings
         .sort((a, b) => b.date.getTime() - a.date.getTime())
         .slice(0, limit);
