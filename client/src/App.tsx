@@ -79,15 +79,15 @@ function AppContent() {
           selectedMeetingTypeId={selectedMeetingTypeId}
           onSelectMeetingType={handleSelectMeetingType}
         />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex items-center justify-between p-3 border-b">
+        <div className="flex flex-col flex-1 min-h-0">
+          <header className="flex items-center justify-between p-3 border-b flex-shrink-0">
             <div className="flex items-center gap-3">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <h1 className="text-xl font-semibold">Local Government Meeting Tracker</h1>
             </div>
             <ThemeToggle />
           </header>
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 min-h-0">
             <Router />
           </main>
         </div>

@@ -127,8 +127,8 @@ export default function Home() {
   }));
 
   return (
-    <div className="flex-1 overflow-hidden flex flex-col">
-      <div className="border-b px-6 py-3 flex items-center justify-between">
+    <div className="h-full flex flex-col">
+      <div className="border-b px-6 py-3 flex items-center justify-between flex-shrink-0">
         <h2 className="text-lg font-semibold">
           {meetings.length} meetings tracked
         </h2>
@@ -144,8 +144,8 @@ export default function Home() {
         </Button>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <div className="border-b px-6 pt-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
+        <div className="border-b px-6 pt-4 flex-shrink-0">
           <TabsList className="w-full justify-start" data-testid="tabs-main">
             <TabsTrigger value="meetings" data-testid="tab-meetings">
               <FileText className="h-4 w-4 mr-2" />
@@ -160,8 +160,8 @@ export default function Home() {
           </TabsList>
         </div>
 
-        <div className="flex-1 overflow-hidden flex flex-col">
-          <TabsContent value="meetings" className="mt-0 flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0">
+          <TabsContent value="meetings" className="h-full data-[state=active]:flex data-[state=active]:flex-col">
             {meetingsLoading ? (
               <div className="flex items-center justify-center h-64">
                 <p className="text-muted-foreground">Loading meetings...</p>
