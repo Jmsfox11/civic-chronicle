@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -8,8 +8,10 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Home from "@/pages/Home";
+import InitSetup from "@/pages/InitSetup";
 import NotFound from "@/pages/not-found";
 import { useState } from "react";
+import type { County, MeetingType } from "@shared/schema";
 
 function Router() {
   return (
@@ -20,54 +22,86 @@ function Router() {
   );
 }
 
-function App() {
-  const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState<string | null>("mt1");
+function AppContent() {
+  const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState<string | null>(null);
 
-  const mockCounties = [
-    {
-      id: "c1",
-      name: "Washington County",
-      meetingTypes: [
-        { id: "mt1", name: "School Board", count: 12 },
-        { id: "mt2", name: "Board of Supervisors", count: 8 },
-      ],
-    },
-  ];
+  const { data: counties = [], isLoading } = useQuery<County[]>({
+    queryKey: ["/api/counties"],
+  });
+
+  const { data: allMeetingTypes = [] } = useQuery<MeetingType[]>({
+    queryKey: ["/api/counties", counties[0]?.id, "meeting-types"],
+    enabled: !!counties[0],
+  });
 
   const handleSelectMeetingType = (countyId: string, meetingTypeId: string) => {
     console.log("Selected:", countyId, meetingTypeId);
     setSelectedMeetingTypeId(meetingTypeId);
   };
 
+  const handleSetupComplete = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/counties"] });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  if (counties.length === 0) {
+    return <InitSetup onComplete={handleSetupComplete} />;
+  }
+
+  const countiesWithTypes = counties.map((county) => ({
+    id: county.id,
+    name: county.name,
+    meetingTypes: allMeetingTypes
+      .filter((mt) => mt.countyId === county.id)
+      .map((mt) => ({
+        id: mt.id,
+        name: mt.name,
+        count: 0,
+      })),
+  }));
+
   const style = {
     "--sidebar-width": "16rem",
   };
 
   return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <AppSidebar
+          counties={countiesWithTypes}
+          selectedMeetingTypeId={selectedMeetingTypeId}
+          onSelectMeetingType={handleSelectMeetingType}
+        />
+        <div className="flex flex-col flex-1 overflow-hidden">
+          <header className="flex items-center justify-between p-3 border-b">
+            <div className="flex items-center gap-3">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <h1 className="text-xl font-semibold">Local Government Meeting Tracker</h1>
+            </div>
+            <ThemeToggle />
+          </header>
+          <main className="flex-1 overflow-hidden">
+            <Router />
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function App() {
+  return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
-          <SidebarProvider style={style as React.CSSProperties}>
-            <div className="flex h-screen w-full">
-              <AppSidebar
-                counties={mockCounties}
-                selectedMeetingTypeId={selectedMeetingTypeId}
-                onSelectMeetingType={handleSelectMeetingType}
-              />
-              <div className="flex flex-col flex-1 overflow-hidden">
-                <header className="flex items-center justify-between p-3 border-b">
-                  <div className="flex items-center gap-3">
-                    <SidebarTrigger data-testid="button-sidebar-toggle" />
-                    <h1 className="text-xl font-semibold">Local Government Meeting Tracker</h1>
-                  </div>
-                  <ThemeToggle />
-                </header>
-                <main className="flex-1 overflow-hidden">
-                  <Router />
-                </main>
-              </div>
-            </div>
-          </SidebarProvider>
+          <AppContent />
           <Toaster />
         </TooltipProvider>
       </ThemeProvider>

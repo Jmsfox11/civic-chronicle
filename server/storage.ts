@@ -93,7 +93,21 @@ export class MemStorage implements IStorage {
 
   async createMeeting(insertMeeting: InsertMeeting): Promise<Meeting> {
     const id = randomUUID();
-    const meeting: Meeting = { ...insertMeeting, id };
+    const meeting: Meeting = {
+      id,
+      meetingTypeId: insertMeeting.meetingTypeId,
+      title: insertMeeting.title,
+      date: insertMeeting.date,
+      swagitVideoId: insertMeeting.swagitVideoId,
+      transcriptUrl: insertMeeting.transcriptUrl,
+      transcript: insertMeeting.transcript ?? null,
+      summary: insertMeeting.summary ?? null,
+      motions: insertMeeting.motions ?? null,
+      disagreements: insertMeeting.disagreements ?? null,
+      citizenComplaints: insertMeeting.citizenComplaints ?? null,
+      keywords: insertMeeting.keywords ?? null,
+      processedAt: insertMeeting.processedAt ?? null,
+    };
     this.meetings.set(id, meeting);
     return meeting;
   }
