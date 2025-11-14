@@ -1,0 +1,75 @@
+# -----------------
+# Step 2: Get All Video Links with Dates
+# -----------------
+def get_video_links(view_url):
+    """Extract Swagit video URLs from the view page and include their dates."""
+    r = requests.get(view_url)
+    r.raise_for_status()
+    soup = BeautifulSoup(r.text, "html.parser")
+
+    rows = soup.find_all("tr")
+    videos = []
+
+    for row in rows:
+        cols = row.find_all("td")
+        if len(cols) < 2:
+            continue
+
+        date_text = cols[1].get_text(strip=True)
+        link_tag = cols[0].find("a", href=True)
+        if not link_tag:
+            continue
+        href = link_tag["href"]
+
+        # Skip agenda/attachment links
+        if "/videos/" not in href or href.endswith("/agenda"):
+            continue
+
+        full_url = urljoin(view_url, href)
+
+        # Parse date like "Nov 11, 2024"
+        try:
+            date_obj = datetime.strptime(date_text, "%b %d, %Y")
+        except ValueError:
+            print(f"⚠️ Could not parse date '{date_text}' — skipping")
+            continue
+
+        videos.append({"url": full_url, "date": date_obj, "date_text": date_text})
+
+    # Sort newest first
+    videos.sort(key=lambda x: x["date"], reverse=True)
+    print(f"Found {len(videos)} valid Swagit video links.")
+    return videos[:MAX_MEETINGS]
+
+
+# -----------------
+# Step 3: Fetch Clean Transcript via /transcript Endpoint
+# -----------------
+def fetch_swagit_transcript(video_url, meeting_date):
+    """Download the same transcript provided by the 'Download Transcript' button."""
+    print(f"\n🎥 Processing: {video_url}")
+    r = requests.get(video_url)
+    r.raise_for_status()
+    soup = BeautifulSoup(r.text, "html.parser")
+
+    # Look for transcript download link (e.g. /videos/357014/transcript)
+    download_link = soup.find("a", href=re.compile(r"/videos/\d+/transcript$"))
+    if not download_link:
+        print("❌ No transcript download link found.")
+        return None
+
+    transcript_url = urljoin(video_url, download_link["href"])
+    print(f"⬇️ Found transcript link: {transcript_url}")
+
+    # Download transcript text directly
+    t = requests.get(transcript_url)
+    t.raise_for_status()
+    transcript_text = t.text.strip()
+
+    # Save transcript with date-based filename
+    date_str = meeting_date.strftime("%Y-%m-%d")
+    out_txt = TRANSCRIPTS_DIR / f"swagit_{date_str}.txt"
+    out_json = TRANSCRIPTS_DIR / f"swagit_{date_str}.json"
+
+    out_txt.write_text(transcript_text, encoding="utf-8")
+    print(f"✅ Saved transcript → {out_txt}")

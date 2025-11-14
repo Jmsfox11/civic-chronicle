@@ -27,27 +27,41 @@ export class SwagitScraper {
 
       $('tr').each((_, row) => {
         const $row = $(row);
-        const dateText = $row.find('td').eq(0).text().trim();
-        const titleLink = $row.find('a').first();
-        const title = titleLink.text().trim();
-        const href = titleLink.attr('href');
+        const cols = $row.find('td');
+        
+        if (cols.length < 2) {
+          return;
+        }
 
-        if (dateText && title && href) {
-          const videoIdMatch = href.match(/\/videos\/(\d+)/);
-          if (videoIdMatch) {
-            const videoId = videoIdMatch[1];
-            const parsedDate = this.parseDate(dateText);
-            
-            if (parsedDate) {
-              console.log(`Found meeting: ${title} (${dateText}) - Video ID: ${videoId}`);
-              meetings.push({
-                title,
-                date: parsedDate,
-                swagitVideoId: videoId,
-                transcriptUrl: `${baseUrl}/videos/${videoId}/transcript`,
-              });
-            }
-          }
+        const dateText = cols.eq(1).text().trim();
+        const linkTag = cols.eq(0).find('a[href]').first();
+        const title = linkTag.text().trim();
+        const href = linkTag.attr('href');
+
+        if (!href || !title || !dateText) {
+          return;
+        }
+
+        if (!href.includes('/videos/') || href.endsWith('/agenda')) {
+          return;
+        }
+
+        const videoIdMatch = href.match(/\/videos\/(\d+)/);
+        if (!videoIdMatch) {
+          return;
+        }
+
+        const videoId = videoIdMatch[1];
+        const parsedDate = this.parseDate(dateText);
+        
+        if (parsedDate) {
+          console.log(`Found meeting: ${title} (${dateText}) - Video ID: ${videoId}`);
+          meetings.push({
+            title,
+            date: parsedDate,
+            swagitVideoId: videoId,
+            transcriptUrl: `${baseUrl}/videos/${videoId}/transcript`,
+          });
         }
       });
 
@@ -64,32 +78,17 @@ export class SwagitScraper {
 
   async fetchTranscript(transcriptUrl: string): Promise<string> {
     try {
+      console.log(`Fetching transcript from: ${transcriptUrl}`);
       const response = await axios.get(transcriptUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; MeetingTracker/1.0)',
         },
       });
 
-      const $ = cheerio.load(response.data);
+      const transcript = response.data.trim();
+      console.log(`Transcript length: ${transcript.length} characters`);
       
-      let transcript = '';
-      $('.transcript-line, .transcript-item, [class*="transcript"]').each((_, elem) => {
-        const text = $(elem).text().trim();
-        if (text) {
-          transcript += text + '\n';
-        }
-      });
-
-      if (!transcript) {
-        $('body').find('p, div').each((_, elem) => {
-          const text = $(elem).text().trim();
-          if (text.length > 50) {
-            transcript += text + '\n';
-          }
-        });
-      }
-
-      return transcript.trim() || 'Transcript not available';
+      return transcript || 'Transcript not available';
     } catch (error) {
       console.error('Error fetching transcript:', error);
       return 'Error fetching transcript';
@@ -99,21 +98,10 @@ export class SwagitScraper {
   private parseDate(dateStr: string): Date | null {
     try {
       const cleaned = dateStr.replace(/\s+/g, ' ').trim();
+      const parsed = new Date(cleaned);
       
-      const formats = [
-        /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/,
-        /(\w+)\s+(\d{1,2}),?\s+(\d{4})/,
-        /(\d{4})-(\d{2})-(\d{2})/,
-      ];
-
-      for (const format of formats) {
-        const match = cleaned.match(format);
-        if (match) {
-          const parsed = new Date(cleaned);
-          if (!isNaN(parsed.getTime())) {
-            return parsed;
-          }
-        }
+      if (!isNaN(parsed.getTime())) {
+        return parsed;
       }
 
       return null;
