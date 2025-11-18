@@ -148,7 +148,7 @@ export class DbStorage implements IStorage {
   }>> {
     const embeddingStr = JSON.stringify(queryEmbedding);
     
-    const query = `
+    const result = await sql`
       WITH chunk_similarities AS (
         SELECT 
           id,
@@ -161,7 +161,7 @@ export class DbStorage implements IStorage {
               SQRT(SUM((b.value)::float * (b.value)::float))
             )
             FROM jsonb_array_elements_text(embedding::jsonb) WITH ORDINALITY AS a(value, idx)
-            JOIN jsonb_array_elements_text($1::jsonb) WITH ORDINALITY AS b(value, idx)
+            JOIN jsonb_array_elements_text(${embeddingStr}::jsonb) WITH ORDINALITY AS b(value, idx)
               ON a.idx = b.idx
           ) AS similarity
         FROM transcript_chunks
@@ -170,10 +170,8 @@ export class DbStorage implements IStorage {
       FROM chunk_similarities
       WHERE similarity IS NOT NULL
       ORDER BY similarity DESC
-      LIMIT $2
+      LIMIT ${limit}
     `;
-
-    const result = await sql(query, [embeddingStr, limit]);
     
     return result.map((row: any) => ({
       id: row.id,
