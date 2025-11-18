@@ -10,7 +10,19 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
-### November 18, 2025
+### November 18, 2025 (Latest)
+- ✅ **Fixed vote tally parsing** to handle multiple formats: "3-2", "3 – 2", "3 to 2", "Vote: 3-2)", etc.
+- ✅ **Added section summaries feature** to Meeting Details tab
+  - Collapsible UI with expand/collapse functionality (collapsed by default)
+  - Uses shadcn Button component with ghost variant
+  - ChevronRight/ChevronDown icons indicate state
+- ✅ **Database migration generated** for production deployments (`migrations/0001_windy_otto_octavius.sql`)
+  - Adds `section_summaries` jsonb column to meetings table
+  - Adds `transcript_chunks` table for embeddings
+  - Dev database already in sync via `npm run db:push`
+- ✅ **Fixed frontend data flow** to include sectionSummaries in meeting details response
+
+### November 18, 2025 (Earlier)
 - ✅ **Implemented vector embedding system** for chatbot semantic search
 - ✅ **Database-level cosine similarity search** using PostgreSQL with Neon tagged template literals
 - ✅ **Transcript chunking**: ~1500 character chunks with 200 char overlap for efficient embedding

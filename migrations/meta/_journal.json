@@ -8,6 +8,13 @@
       "when": 1763159178010,
       "tag": "0000_lonely_expediter",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1763428602771,
+      "tag": "0001_windy_otto_octavius",
+      "breakpoints": true
     }
   ]
 }
