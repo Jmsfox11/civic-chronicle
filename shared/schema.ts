@@ -26,6 +26,7 @@ export const meetings = pgTable("meetings", {
   transcript: text("transcript"),
   summary: text("summary"),
   motions: jsonb("motions"),
+  boardMemberRequests: jsonb("board_member_requests"),
   disagreements: jsonb("disagreements"),
   citizenComplaints: jsonb("citizen_complaints"),
   keywords: jsonb("keywords"),
@@ -71,6 +72,12 @@ export interface Motion {
   result: "passed" | "failed";
   proposedBy: string;
   voteTally: string;
+}
+
+export interface BoardMemberRequest {
+  member: string;
+  request: string;
+  category?: string;
 }
 
 export interface Disagreement {
