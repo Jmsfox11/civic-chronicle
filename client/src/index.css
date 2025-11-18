@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Force remove list markers from sidebar */
+[data-sidebar="menu"],
+[data-sidebar="menu-item"] {
+  list-style: none !important;
+  list-style-type: none !important;
+}
+[data-sidebar="menu-item"]::marker {
+  display: none !important;
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0,0,0, .10);
