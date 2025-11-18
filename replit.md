@@ -11,12 +11,21 @@ Preferred communication style: Simple, everyday language.
 ## Recent Updates
 
 ### November 18, 2025 (Latest)
+- ✅ **Enhanced meeting summaries** to be more comprehensive
+  - Summaries now combine overview, key topics (bulleted), and key takeaways (bulleted)
+  - Replaced truncated 2-3 sentence summaries with detailed multi-paragraph summaries
+  - Implemented buildComprehensiveSummary method in AI service
+- ✅ **Modified Sync Now to sync only selected meeting type**
+  - Sync button now syncs only the currently selected meeting type instead of all types
+  - Users can efficiently sync specific meeting types (e.g., just Work Sessions)
+  - Backend accepts optional meetingTypeId parameter for targeted syncing
+  - Toast notifications indicate whether syncing specific type or all types
 - ✅ **Added Warren County government** with multi-meeting-type support
   - Single Swagit view (180) hosts three distinct meeting types
   - Board of Supervisors, Work Sessions, and Planning Commission tracked separately
   - Implemented title filtering system to categorize meetings from shared views
   - Filter syntax: space-separated tokens with "!" prefix for exclusion (e.g., "Supervisors !Work !Planning")
-  - Successfully synced and categorized 4 Board of Supervisors meetings
+  - 30 Work Sessions and 28 Planning Commission meetings available (ready to sync)
 - ✅ **Optimized meeting type data loading** for sidebar performance
   - Added `/api/meeting-types` endpoint to fetch all types in single query
   - Eliminated N+1 query pattern when loading sidebar
