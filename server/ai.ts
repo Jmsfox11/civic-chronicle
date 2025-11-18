@@ -270,11 +270,11 @@ ${JSON.stringify(sections, null, 2)}`;
     }
     
     if (aggregated.key_topics && aggregated.key_topics.length > 0) {
-      parts.push(`\n\nKey Topics:\n${aggregated.key_topics.map(t => `• ${t}`).join('\n')}`);
+      parts.push(`\n\nKey Topics:\n${aggregated.key_topics.map(t => `  • ${t}`).join('\n')}`);
     }
     
     if (aggregated.key_takeaways && aggregated.key_takeaways.length > 0) {
-      parts.push(`\n\nKey Takeaways:\n${aggregated.key_takeaways.map(t => `• ${t}`).join('\n')}`);
+      parts.push(`\n\nKey Takeaways:\n${aggregated.key_takeaways.map(t => `  • ${t}`).join('\n')}`);
     }
     
     return parts.join('') || "No summary available";
