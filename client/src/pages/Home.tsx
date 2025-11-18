@@ -32,9 +32,8 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
 
   const { data: meetings = [], isLoading: meetingsLoading } = useQuery<Meeting[]>({
     queryKey: selectedMeetingTypeId 
-      ? ["/api/meeting-types", selectedMeetingTypeId, "meetings"]
+      ? [`/api/meeting-types/${selectedMeetingTypeId}/meetings`]
       : ["/api/meetings"],
-    enabled: !selectedMeetingTypeId || !!selectedMeetingTypeId,
   });
 
   const { data: topKeywords = [] } = useQuery<any[]>({
