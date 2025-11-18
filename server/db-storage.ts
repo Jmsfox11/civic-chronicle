@@ -38,6 +38,10 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async getAllMeetingTypes(): Promise<MeetingType[]> {
+    return await db.select().from(meetingTypes);
+  }
+
   async getMeetingTypesByCounty(countyId: string): Promise<MeetingType[]> {
     return await db
       .select()

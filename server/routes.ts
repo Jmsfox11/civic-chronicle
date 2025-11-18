@@ -26,6 +26,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/meeting-types", async (req, res) => {
+    try {
+      const allMeetingTypes = await storage.getAllMeetingTypes();
+      res.json(allMeetingTypes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch meeting types" });
+    }
+  });
+
   app.get("/api/meeting-types/:typeId/meetings", async (req, res) => {
     try {
       const meetings = await storage.getMeetingsByType(req.params.typeId);

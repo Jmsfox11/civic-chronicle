@@ -32,8 +32,8 @@ function AppContent() {
   });
 
   const { data: allMeetingTypes = [] } = useQuery<MeetingType[]>({
-    queryKey: ["/api/counties", counties[0]?.id, "meeting-types"],
-    enabled: !!counties[0],
+    queryKey: ["/api/meeting-types"],
+    enabled: counties.length > 0,
   });
 
   const { data: meetings = [] } = useQuery<any[]>({

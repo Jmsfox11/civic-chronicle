@@ -15,6 +15,7 @@ export interface IStorage {
   getCounty(id: string): Promise<County | undefined>;
   createCounty(county: InsertCounty): Promise<County>;
 
+  getAllMeetingTypes(): Promise<MeetingType[]>;
   getMeetingTypesByCounty(countyId: string): Promise<MeetingType[]>;
   getMeetingType(id: string): Promise<MeetingType | undefined>;
   createMeetingType(meetingType: InsertMeetingType): Promise<MeetingType>;
@@ -28,6 +29,13 @@ export interface IStorage {
   getChatMessages(): Promise<ChatMessage[]>;
   createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
   clearChatHistory(): Promise<void>;
+
+  findSimilarChunks(queryEmbedding: number[], limit?: number): Promise<Array<{
+    id: string;
+    meetingId: string;
+    content: string;
+    similarity: number;
+  }>>;
 }
 
 export class MemStorage implements IStorage {
@@ -58,6 +66,10 @@ export class MemStorage implements IStorage {
     return county;
   }
 
+  async getAllMeetingTypes(): Promise<MeetingType[]> {
+    return Array.from(this.meetingTypes.values());
+  }
+
   async getMeetingTypesByCounty(countyId: string): Promise<MeetingType[]> {
     return Array.from(this.meetingTypes.values()).filter(
       (mt) => mt.countyId === countyId
@@ -70,7 +82,11 @@ export class MemStorage implements IStorage {
 
   async createMeetingType(insertMeetingType: InsertMeetingType): Promise<MeetingType> {
     const id = randomUUID();
-    const meetingType: MeetingType = { ...insertMeetingType, id };
+    const meetingType: MeetingType = { 
+      ...insertMeetingType, 
+      id,
+      titleFilter: insertMeetingType.titleFilter ?? null
+    };
     this.meetingTypes.set(id, meetingType);
     return meetingType;
   }
@@ -142,6 +158,15 @@ export class MemStorage implements IStorage {
 
   async clearChatHistory(): Promise<void> {
     this.chatMessages.clear();
+  }
+
+  async findSimilarChunks(queryEmbedding: number[], limit: number = 5): Promise<Array<{
+    id: string;
+    meetingId: string;
+    content: string;
+    similarity: number;
+  }>> {
+    throw new Error("findSimilarChunks not implemented in MemStorage");
   }
 }
 
