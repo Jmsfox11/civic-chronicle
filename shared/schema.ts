@@ -39,10 +39,20 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
 });
 
+export const transcriptChunks = pgTable("transcript_chunks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  meetingId: varchar("meeting_id").notNull(),
+  chunkIndex: integer("chunk_index").notNull(),
+  content: text("content").notNull(),
+  embedding: text("embedding").notNull(),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
 export const insertCountySchema = createInsertSchema(counties).omit({ id: true });
 export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true });
 export const insertMeetingSchema = createInsertSchema(meetings).omit({ id: true });
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
+export const insertTranscriptChunkSchema = createInsertSchema(transcriptChunks).omit({ id: true, createdAt: true });
 
 export type InsertCounty = z.infer<typeof insertCountySchema>;
 export type County = typeof counties.$inferSelect;
@@ -52,6 +62,8 @@ export type InsertMeeting = z.infer<typeof insertMeetingSchema>;
 export type Meeting = typeof meetings.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertTranscriptChunk = z.infer<typeof insertTranscriptChunkSchema>;
+export type TranscriptChunk = typeof transcriptChunks.$inferSelect;
 
 export interface Motion {
   text: string;
