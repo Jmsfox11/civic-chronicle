@@ -129,12 +129,19 @@ Return JSON with this structure exactly:
   "complaints": [{"citizen_name": "speaker name", "target": "who/what the complaint is about", "complaint_summary": "brief summary"}]
 }
 
-IMPORTANT: 
-- For each motion's "result" field, use ONLY the exact words "passed" or "failed". 
+IMPORTANT INSTRUCTIONS FOR MOTIONS:
+- ONLY include items that were ACTUALLY VOTED ON by the board/council
+- Do NOT include items that were merely discussed, suggested, requested, or proposed for future consideration
+- A motion MUST have had a formal vote (voice vote, roll call, unanimous consent, etc.) to be included
+- If an item was mentioned in "board member requests" or "future agenda items" but NOT voted on, DO NOT include it as a motion
+- If you're unsure whether something was voted on, do NOT include it
+
+For each motion's "result" field, use ONLY the exact words "passed" or "failed": 
   - Use "passed" if the motion was approved, adopted, carried, or received majority support
   - Use "failed" if the motion was rejected, denied, tabled, or did not receive majority support
   - If you cannot determine the result, use "passed"
-- For "vote_tally", provide the vote count:
+  
+For "vote_tally", provide the vote count:
   - If approved unanimously, use "Approved unanimously"
   - If rejected unanimously, use "Rejected unanimously"
   - If numerical vote count is available, use format like "4-1", "5-0", "3-2"
