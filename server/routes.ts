@@ -204,8 +204,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/sync", async (req, res) => {
     try {
-      console.log("Starting manual sync...");
-      await syncMeetings();
+      const { meetingTypeId } = req.body;
+      console.log("Starting manual sync...", meetingTypeId ? `for meeting type: ${meetingTypeId}` : "for all meeting types");
+      await syncMeetings(meetingTypeId);
       res.json({ success: true, message: "Sync completed" });
     } catch (error) {
       console.error("Sync error:", error);
@@ -213,20 +214,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  async function syncMeetings() {
+  async function syncMeetings(meetingTypeId?: string) {
     try {
       console.log("Syncing meetings from Swagit...");
       
-      const counties = await storage.getAllCounties();
-      if (counties.length === 0) {
-        console.log("No counties configured, skipping sync");
-        return;
+      let meetingTypesToSync: Array<{ id: string; name: string; swagitViewId: string; titleFilter: string | null; countyId: string }> = [];
+      
+      if (meetingTypeId) {
+        const meetingType = await storage.getMeetingType(meetingTypeId);
+        if (!meetingType) {
+          console.log(`Meeting type ${meetingTypeId} not found`);
+          return;
+        }
+        meetingTypesToSync = [meetingType];
+      } else {
+        const counties = await storage.getAllCounties();
+        if (counties.length === 0) {
+          console.log("No counties configured, skipping sync");
+          return;
+        }
+        for (const county of counties) {
+          const types = await storage.getMeetingTypesByCounty(county.id);
+          meetingTypesToSync.push(...types);
+        }
       }
 
-      for (const county of counties) {
-        const meetingTypes = await storage.getMeetingTypesByCounty(county.id);
-        
-        for (const meetingType of meetingTypes) {
+      for (const meetingType of meetingTypesToSync) {
+        const county = await storage.getCounty(meetingType.countyId);
+        if (!county) {
+          console.log(`County not found for meeting type ${meetingType.id}`);
+          continue;
+        }
           console.log(`Fetching meetings for ${county.name} - ${meetingType.name}`);
           
           const scrapedMeetings = await scraper.fetchMeetingList(
@@ -283,7 +301,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             console.log(`Processed meeting: ${scraped.title}`);
           }
-        }
       }
 
       console.log("Sync completed successfully");

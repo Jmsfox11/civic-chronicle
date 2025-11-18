@@ -258,6 +258,24 @@ ${JSON.stringify(sections, null, 2)}`;
     }
   }
 
+  private buildComprehensiveSummary(aggregated: AggregatedSummary): string {
+    const parts: string[] = [];
+    
+    if (aggregated.meeting_overview) {
+      parts.push(aggregated.meeting_overview);
+    }
+    
+    if (aggregated.key_topics && aggregated.key_topics.length > 0) {
+      parts.push(`\n\nKey Topics:\n${aggregated.key_topics.map(t => `• ${t}`).join('\n')}`);
+    }
+    
+    if (aggregated.key_takeaways && aggregated.key_takeaways.length > 0) {
+      parts.push(`\n\nKey Takeaways:\n${aggregated.key_takeaways.map(t => `• ${t}`).join('\n')}`);
+    }
+    
+    return parts.join('') || "No summary available";
+  }
+
   async analyzeMeetingTranscript(transcript: string, meetingTitle: string): Promise<MeetingAnalysis> {
     try {
       console.log(`Analyzing transcript for: ${meetingTitle}`);
@@ -324,8 +342,10 @@ ${JSON.stringify(sections, null, 2)}`;
 
       console.log(`  Analysis complete: ${allMotions.length} motions, ${allBoardMemberRequests.length} requests, ${allDisagreements.length} disagreements, ${allComplaints.length} complaints`);
 
+      const comprehensiveSummary = this.buildComprehensiveSummary(aggregated);
+
       return {
-        summary: aggregated.meeting_overview || "No summary available",
+        summary: comprehensiveSummary,
         motions: allMotions,
         boardMemberRequests: allBoardMemberRequests,
         disagreements: allDisagreements,

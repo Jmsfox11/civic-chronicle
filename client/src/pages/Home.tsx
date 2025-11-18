@@ -46,15 +46,21 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
 
   const syncMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/sync");
+      const body = selectedMeetingTypeId ? { meetingTypeId: selectedMeetingTypeId } : {};
+      const res = await apiRequest("POST", "/api/sync", body);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
+      if (selectedMeetingTypeId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/meeting-types/${selectedMeetingTypeId}/meetings`] });
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/keywords/top"] });
       toast({
         title: "Sync Complete",
-        description: "Successfully synced latest meetings",
+        description: selectedMeetingTypeId 
+          ? "Successfully synced meetings for selected meeting type"
+          : "Successfully synced all meetings",
       });
     },
     onError: () => {
