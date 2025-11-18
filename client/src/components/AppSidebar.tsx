@@ -50,10 +50,11 @@ export function AppSidebar({
                       onClick={() => onSelectMeetingType(county.id, meetingType.id)}
                       isActive={selectedMeetingTypeId === meetingType.id}
                       data-testid={`button-meeting-type-${meetingType.id}`}
+                      className="h-auto min-h-8 py-2"
                     >
-                      <FileText className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{meetingType.name}</span>
-                      <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                      <FileText className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span className="flex-1 text-left">{meetingType.name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0 ml-2">
                         {meetingType.count}
                       </span>
                     </SidebarMenuButton>
