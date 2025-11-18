@@ -7,9 +7,11 @@ import { MeetingDetail } from "@/components/MeetingDetail";
 import { KeywordSearch } from "@/components/KeywordSearch";
 import { Chatbot } from "@/components/Chatbot";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { FileText, RefreshCw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { format } from "date-fns";
 import type { Meeting } from "@shared/schema";
 
 export default function Home() {
@@ -182,22 +184,36 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col lg:flex-row gap-6 p-6 flex-1 min-h-0">
-                <div className="lg:w-1/3 flex flex-col min-h-0">
-                  <h3 className="text-lg font-semibold mb-4 flex-shrink-0">Recent Meetings</h3>
-                  <div className="overflow-y-auto flex-1 min-h-0 pr-2">
-                    <MeetingList
-                      meetings={meetingListData}
-                      selectedMeetingId={selectedMeetingId}
-                      onSelectMeeting={setSelectedMeetingId}
-                    />
-                  </div>
+              <div className="flex flex-col gap-4 p-6 flex-1 min-h-0">
+                <div className="flex-shrink-0">
+                  <Select
+                    value={selectedMeetingId || ""}
+                    onValueChange={setSelectedMeetingId}
+                  >
+                    <SelectTrigger className="w-full" data-testid="select-meeting">
+                      <SelectValue placeholder="Select a meeting to view details" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {meetings.map((meeting) => (
+                        <SelectItem
+                          key={meeting.id}
+                          value={meeting.id}
+                          data-testid={`select-item-meeting-${meeting.id}`}
+                        >
+                          <div className="flex items-center justify-between gap-4 w-full">
+                            <span className="font-medium truncate">{meeting.title}</span>
+                            <span className="text-sm text-muted-foreground whitespace-nowrap">
+                              {format(new Date(meeting.date), "MMM d, yyyy")}
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="lg:w-2/3 flex flex-col min-h-0">
+                <div className="flex-1 min-h-0 overflow-y-auto">
                   {fullMeetingData ? (
-                    <div className="overflow-y-auto flex-1 min-h-0 pr-2">
-                      <MeetingDetail meeting={fullMeetingData} />
-                    </div>
+                    <MeetingDetail meeting={fullMeetingData} />
                   ) : (
                     <div className="flex items-center justify-center h-64">
                       <p className="text-muted-foreground">Select a meeting to view details</p>

@@ -11,6 +11,13 @@ Preferred communication style: Simple, everyday language.
 ## Recent Updates
 
 ### November 18, 2025 (Latest)
+- ✅ **Updated Meeting Details layout** with dropdown selector
+  - Replaced sidebar meeting cards with thin dropdown at top of page
+  - Dropdown shows meeting title and date in clean format
+  - Meeting details now display in full width for better readability
+- ✅ **Fixed date parsing** to prevent timezone shifts
+  - Dates now display correctly (e.g., Nov 5 shows as Nov 5, not Nov 4)
+  - Uses noon local time to avoid DST and timezone edge cases
 - ✅ **Implemented Board Member Requests feature**
   - Separates formal motions (voted items) from non-voted board member requests
   - AI now only includes items with actual votes as "motions"
