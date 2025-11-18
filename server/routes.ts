@@ -130,11 +130,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         content,
       });
 
+      console.log("Generating embedding for user query...");
+      const queryEmbedding = await embeddingService.generateEmbedding(content);
+
+      console.log("Retrieving all transcript chunks...");
+      const allChunks = await storage.getAllTranscriptChunks();
       const meetings = await storage.getAllMeetings();
-      const meetingContext = meetings
-        .slice(0, 5)
-        .map(m => `Meeting: ${m.title} (${m.date.toISOString().split('T')[0]})\nSummary: ${m.summary || 'N/A'}\n`)
-        .join('\n');
+      
+      const meetingMap = new Map(meetings.map(m => [m.id, m.title]));
+
+      const chunksWithEmbeddings = allChunks.map(chunk => ({
+        content: chunk.content,
+        meetingId: chunk.meetingId,
+        meetingTitle: meetingMap.get(chunk.meetingId),
+        embedding: JSON.parse(chunk.embedding) as number[],
+      }));
+
+      console.log("Finding relevant chunks using semantic search...");
+      const relevantChunks = await embeddingService.findRelevantChunks(
+        queryEmbedding,
+        chunksWithEmbeddings,
+        5
+      );
+
+      const meetingContext = relevantChunks
+        .map((chunk, idx) => `[Meeting: ${chunk.meetingTitle}]\n${chunk.content}\n(Relevance: ${(chunk.similarity * 100).toFixed(1)}%)\n`)
+        .join('\n---\n\n');
+
+      console.log(`Retrieved ${relevantChunks.length} relevant chunks`);
 
       const chatHistory = await storage.getChatMessages();
       const messages = chatHistory.map(m => ({ role: m.role, content: m.content }));
