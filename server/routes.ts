@@ -63,16 +63,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Keyword required" });
       }
 
+      const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escapedKeyword = escapeRegex(keyword);
+
       const meetings = await storage.getAllMeetings();
       const results = meetings
         .filter(m => m.transcript && m.transcript.toLowerCase().includes(keyword.toLowerCase()))
         .map(m => {
-          const count = (m.transcript?.toLowerCase().match(new RegExp(keyword.toLowerCase(), 'g')) || []).length;
+          const transcript = m.transcript || '';
+          const lowerTranscript = transcript.toLowerCase();
+          const lowerKeyword = keyword.toLowerCase();
+          const count = (lowerTranscript.match(new RegExp(escapeRegex(lowerKeyword), 'g')) || []).length;
+          
+          const snippets: string[] = [];
+          const regex = new RegExp(`(.{0,100})(${escapedKeyword})(.{0,100})`, 'gi');
+          let match;
+          let snippetCount = 0;
+          
+          while ((match = regex.exec(transcript)) !== null && snippetCount < 3) {
+            const snippet = (match[1] + match[2] + match[3]).trim();
+            snippets.push(snippet);
+            snippetCount++;
+          }
+          
           return {
             meetingId: m.id,
             meetingDate: m.date.toISOString().split('T')[0],
             meetingTitle: m.title,
             count,
+            snippets,
           };
         })
         .filter(r => r.count > 0)

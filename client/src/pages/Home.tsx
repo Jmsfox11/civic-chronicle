@@ -91,6 +91,11 @@ export default function Home() {
     await sendMessageMutation.mutateAsync(content);
   };
 
+  const handleMeetingClickFromSearch = (meetingId: string) => {
+    setSelectedMeetingId(meetingId);
+    setActiveTab("meetings");
+  };
+
   const meetingListData = meetings.map((m) => ({
     id: m.id,
     title: m.title,
@@ -207,6 +212,7 @@ export default function Home() {
               onSearch={handleSearch}
               searchResults={searchResults}
               currentKeyword={currentKeyword}
+              onMeetingClick={handleMeetingClickFromSearch}
             />
           </TabsContent>
 
