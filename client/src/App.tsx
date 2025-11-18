@@ -13,10 +13,12 @@ import NotFound from "@/pages/not-found";
 import { useState } from "react";
 import type { County, MeetingType } from "@shared/schema";
 
-function Router() {
+function Router({ selectedMeetingTypeId }: { selectedMeetingTypeId: string | null }) {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/">
+        {() => <Home selectedMeetingTypeId={selectedMeetingTypeId} />}
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -97,7 +99,7 @@ function AppContent() {
             <ThemeToggle />
           </header>
           <main className="flex-1 min-h-0">
-            <Router />
+            <Router selectedMeetingTypeId={selectedMeetingTypeId} />
           </main>
         </div>
       </div>

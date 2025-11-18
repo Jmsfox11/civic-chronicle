@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,15 +14,27 @@ import { apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
 import type { Meeting } from "@shared/schema";
 
-export default function Home() {
+interface HomeProps {
+  selectedMeetingTypeId?: string | null;
+}
+
+export default function Home({ selectedMeetingTypeId }: HomeProps) {
   const { toast } = useToast();
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("meetings");
   const [currentKeyword, setCurrentKeyword] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
 
+  // Clear selected meeting when meeting type filter changes
+  useEffect(() => {
+    setSelectedMeetingId(null);
+  }, [selectedMeetingTypeId]);
+
   const { data: meetings = [], isLoading: meetingsLoading } = useQuery<Meeting[]>({
-    queryKey: ["/api/meetings"],
+    queryKey: selectedMeetingTypeId 
+      ? ["/api/meeting-types", selectedMeetingTypeId, "meetings"]
+      : ["/api/meetings"],
+    enabled: !selectedMeetingTypeId || !!selectedMeetingTypeId,
   });
 
   const { data: topKeywords = [] } = useQuery<any[]>({
