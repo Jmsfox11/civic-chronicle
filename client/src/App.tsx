@@ -34,6 +34,10 @@ function AppContent() {
     enabled: !!counties[0],
   });
 
+  const { data: meetings = [] } = useQuery<any[]>({
+    queryKey: ["/api/meetings"],
+  });
+
   const handleSelectMeetingType = (countyId: string, meetingTypeId: string) => {
     console.log("Selected:", countyId, meetingTypeId);
     setSelectedMeetingTypeId(meetingTypeId);
@@ -55,6 +59,11 @@ function AppContent() {
     return <InitSetup onComplete={handleSetupComplete} />;
   }
 
+  const meetingCountByType = meetings.reduce((acc: Record<string, number>, meeting: any) => {
+    acc[meeting.meetingTypeId] = (acc[meeting.meetingTypeId] || 0) + 1;
+    return acc;
+  }, {});
+
   const countiesWithTypes = counties.map((county) => ({
     id: county.id,
     name: county.name,
@@ -63,7 +72,7 @@ function AppContent() {
       .map((mt) => ({
         id: mt.id,
         name: mt.name,
-        count: 0,
+        count: meetingCountByType[mt.id] || 0,
       })),
   }));
 
