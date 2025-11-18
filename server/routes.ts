@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { scraper } from "./scraper";
 import { aiService } from "./ai";
+import { embeddingService } from "./embedding";
 import { z } from "zod";
 import cron from "node-cron";
 
@@ -209,7 +210,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             const analysis = await aiService.analyzeMeetingTranscript(transcript, scraped.title);
 
-            await storage.createMeeting({
+            const meeting = await storage.createMeeting({
               meetingTypeId: meetingType.id,
               title: scraped.title,
               date: scraped.date,
@@ -223,6 +224,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
               keywords: analysis.keywords as any,
               processedAt: new Date(),
             });
+
+            console.log(`Generating embeddings for meeting: ${scraped.title}`);
+            const chunks = await embeddingService.processTranscript(meeting.id, transcript);
+            
+            const chunkInserts = chunks.map(chunk => ({
+              meetingId: chunk.meetingId,
+              chunkIndex: chunk.chunkIndex,
+              content: chunk.content,
+              embedding: JSON.stringify(chunk.embedding),
+            }));
+
+            await storage.createTranscriptChunks(chunkInserts);
+            console.log(`Stored ${chunks.length} embeddings for meeting: ${scraped.title}`);
 
             console.log(`Processed meeting: ${scraped.title}`);
           }
