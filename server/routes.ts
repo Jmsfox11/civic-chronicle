@@ -13,11 +13,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(200).json({ status: "ok" });
   });
 
-  // Also handle root path health check
-  app.get("/", (req, res) => {
-    res.status(200).json({ status: "ok", message: "Local Government Meeting Tracker API" });
-  });
-
   app.get("/api/counties", async (req, res) => {
     try {
       const counties = await storage.getAllCounties();
