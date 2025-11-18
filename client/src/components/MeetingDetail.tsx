@@ -125,7 +125,7 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm leading-relaxed">{meeting.summary}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-line">{meeting.summary}</p>
         </CardContent>
       </Card>
 
