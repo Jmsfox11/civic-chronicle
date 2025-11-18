@@ -8,6 +8,16 @@ import { z } from "zod";
 import cron from "node-cron";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Health check endpoint for Cloud Run - responds immediately without DB calls
+  app.get("/health", (req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+
+  // Also handle root path health check
+  app.get("/", (req, res) => {
+    res.status(200).json({ status: "ok", message: "Local Government Meeting Tracker API" });
+  });
+
   app.get("/api/counties", async (req, res) => {
     try {
       const counties = await storage.getAllCounties();
