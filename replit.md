@@ -11,6 +11,16 @@ Preferred communication style: Simple, everyday language.
 ## Recent Updates
 
 ### November 18, 2025 (Latest)
+- ✅ **Added Warren County government** with multi-meeting-type support
+  - Single Swagit view (180) hosts three distinct meeting types
+  - Board of Supervisors, Work Sessions, and Planning Commission tracked separately
+  - Implemented title filtering system to categorize meetings from shared views
+  - Filter syntax: space-separated tokens with "!" prefix for exclusion (e.g., "Supervisors !Work !Planning")
+  - Successfully synced and categorized 4 Board of Supervisors meetings
+- ✅ **Optimized meeting type data loading** for sidebar performance
+  - Added `/api/meeting-types` endpoint to fetch all types in single query
+  - Eliminated N+1 query pattern when loading sidebar
+  - Aligned IStorage interface with all implementations (including findSimilarChunks)
 - ✅ **Updated Meeting Details layout** with dropdown selector
   - Replaced sidebar meeting cards with thin dropdown at top of page
   - Dropdown shows meeting title and date in clean format
