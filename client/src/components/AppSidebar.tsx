@@ -51,9 +51,9 @@ export function AppSidebar({
                       isActive={selectedMeetingTypeId === meetingType.id}
                       data-testid={`button-meeting-type-${meetingType.id}`}
                     >
-                      <FileText className="h-4 w-4" />
-                      <span>{meetingType.name}</span>
-                      <span className="ml-auto text-xs text-muted-foreground">
+                      <FileText className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{meetingType.name}</span>
+                      <span className="ml-auto text-xs text-muted-foreground shrink-0">
                         {meetingType.count}
                       </span>
                     </SidebarMenuButton>
