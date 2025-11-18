@@ -101,7 +101,17 @@ export class SwagitScraper {
       const parsed = new Date(cleaned);
       
       if (!isNaN(parsed.getTime())) {
-        return parsed;
+        // Create a new date using the local date components to avoid timezone shifts
+        // This ensures "November 5, 2024" stays as November 5 regardless of timezone
+        const localDate = new Date(
+          parsed.getFullYear(),
+          parsed.getMonth(),
+          parsed.getDate(),
+          12, // Use noon to avoid any DST or timezone edge cases
+          0,
+          0
+        );
+        return localDate;
       }
 
       return null;
