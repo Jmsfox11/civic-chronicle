@@ -10,6 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
+### November 18, 2025
+- ✅ **Implemented vector embedding system** for chatbot semantic search
+- ✅ **Database-level cosine similarity search** using PostgreSQL with Neon tagged template literals
+- ✅ **Transcript chunking**: ~1500 character chunks with 200 char overlap for efficient embedding
+- ✅ **OpenAI text-embedding-3-small integration**: 1536-dimension embeddings for semantic search
+- ✅ **Testing verified**: 75 chunks indexed, semantic search retrieves top-5 relevant chunks per query
+- ✅ **Chatbot improvement**: Now accesses full transcripts via embeddings instead of just summaries
+- ℹ️ **Known limitation**: Full table scan acceptable for current scale; pgvector migration planned for larger datasets
+
 ### November 14, 2025
 - ✅ **Completed full implementation** of all core features
 - ✅ **Fixed Swagit scraper** based on user-provided Python reference (corrected column order, simplified transcript fetching)
@@ -61,16 +70,18 @@ Preferred communication style: Simple, everyday language.
 - JSON request/response format with middleware for logging and error handling
 
 **Business Logic Layers**
-1. **Storage Layer** (`server/storage.ts`): Abstraction for data persistence with in-memory implementation (MemStorage) - designed to be swappable with database implementation
+1. **Storage Layer** (`server/storage.ts`, `server/db-storage.ts`): Abstraction for data persistence with PostgreSQL implementation via Drizzle ORM
 2. **Scraper Service** (`server/scraper.ts`): Swagit platform integration for fetching meeting lists and transcript URLs
 3. **AI Service** (`server/ai.ts`): OpenAI GPT-4o-mini integration for transcript analysis and structured data extraction
-4. **Cron Jobs**: Automated meeting synchronization using node-cron scheduler
+4. **Embedding Service** (`server/embedding.ts`): OpenAI text-embedding-3-small for semantic search and transcript chunking
+5. **Cron Jobs**: Automated meeting synchronization using node-cron scheduler
 
 **Processing Pipeline**
 1. Scraper fetches meeting metadata from Swagit platform (title, date, video ID, transcript URL)
 2. Transcript text retrieved and passed to AI service
 3. AI extracts: summary, motions with votes, disagreements, citizen complaints, keywords with frequencies
-4. Structured data stored and made available via API endpoints
+4. **Embedding service chunks transcript** (~1500 chars with 200 char overlap) and generates vector embeddings
+5. Structured data and embeddings stored in PostgreSQL and made available via API endpoints
 
 ### Data Storage
 
@@ -84,11 +95,41 @@ Preferred communication style: Simple, everyday language.
 - `meetingTypes`: Meeting type categories (e.g., "School Board", "Board of Supervisors") linked to counties and Swagit view IDs
 - `meetings`: Meeting records with transcript, AI-generated analysis (summary, motions, disagreements, complaints), and keywords stored as JSONB
 - `chatMessages`: Chat history for AI assistant conversations
+- `transcriptChunks`: Chunked transcripts with vector embeddings (1536-dimensional) stored as JSON text
 
 **Data Relationships**
 - Counties → Meeting Types (one-to-many)
 - Meeting Types → Meetings (one-to-many)
+- Meetings → Transcript Chunks (one-to-many)
 - Chat messages stored independently with role and content fields
+
+### Vector Embedding System
+
+**Architecture**
+- Transcript chunks stored with 1536-dimensional embeddings from OpenAI text-embedding-3-small
+- Chunks are ~1500 characters with 200 character overlap for context preservation
+- Embeddings stored as JSON-encoded text in PostgreSQL
+- Database-level semantic search using SQL cosine similarity computation
+
+**Semantic Search Pipeline**
+1. User submits chat question
+2. Question embedded using OpenAI text-embedding-3-small (same model as transcript chunks)
+3. PostgreSQL computes cosine similarity between query embedding and all stored chunk embeddings
+4. Top-5 most relevant chunks retrieved based on similarity score
+5. Relevant chunks + chat history sent to GPT-4o-mini for response generation
+6. AI generates contextual response using actual transcript content
+
+**SQL Implementation**
+- Uses Neon tagged template literals for parameterized queries: `` sql`...${param}...` ``
+- IMPORTANT: Never use `sql(query, [params])` syntax - it will fail with Neon serverless
+- Cosine similarity computed in-database using JSONB array operations and float casting
+- Returns top-K chunks ordered by similarity score (descending)
+
+**Performance Characteristics**
+- Current approach performs full table scan (acceptable for small/medium datasets)
+- Returns only top-5 chunks to minimize context size and OpenAI costs
+- For larger datasets (1000+ meetings), consider migrating to pgvector extension for indexed search
+- Each chunk averages ~1500 chars, so 5 chunks ≈ 7500 chars of context per query
 
 ### External Dependencies
 
