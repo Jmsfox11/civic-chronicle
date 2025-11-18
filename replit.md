@@ -11,14 +11,21 @@ Preferred communication style: Simple, everyday language.
 ## Recent Updates
 
 ### November 18, 2025 (Latest)
+- ✅ **Implemented Board Member Requests feature**
+  - Separates formal motions (voted items) from non-voted board member requests
+  - AI now only includes items with actual votes as "motions"
+  - Board member requests include: future agenda items, staff directions, information requests
+  - UI displays requests between Motions and Disagreements sections
+  - Database column: `board_member_requests` jsonb with migration (`migrations/0002_skinny_vampiro.sql`)
+  - Request display shows member name, optional category badge, and request description
 - ✅ **Fixed vote tally parsing** to handle multiple formats: "3-2", "3 – 2", "3 to 2", "Vote: 3-2)", etc.
 - ✅ **Added section summaries feature** to Meeting Details tab
   - Collapsible UI with expand/collapse functionality (collapsed by default)
   - Uses shadcn Button component with ghost variant
   - ChevronRight/ChevronDown icons indicate state
-- ✅ **Database migration generated** for production deployments (`migrations/0001_windy_otto_octavius.sql`)
-  - Adds `section_summaries` jsonb column to meetings table
-  - Adds `transcript_chunks` table for embeddings
+- ✅ **Database migrations generated** for production deployments
+  - `migrations/0001_windy_otto_octavius.sql`: section_summaries and transcript_chunks table
+  - `migrations/0002_skinny_vampiro.sql`: board_member_requests column
   - Dev database already in sync via `npm run db:push`
 - ✅ **Fixed frontend data flow** to include sectionSummaries in meeting details response
 
