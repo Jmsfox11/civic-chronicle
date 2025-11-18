@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import type { Motion, Disagreement, CitizenComplaint, KeywordData } from "@shared/schema";
+import type { Motion, BoardMemberRequest, Disagreement, CitizenComplaint, KeywordData } from "@shared/schema";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -8,6 +8,7 @@ const openai = new OpenAI({
 export interface MeetingAnalysis {
   summary: string;
   motions: Motion[];
+  boardMemberRequests: BoardMemberRequest[];
   disagreements: Disagreement[];
   citizenComplaints: CitizenComplaint[];
   keywords: KeywordData[];
@@ -18,6 +19,7 @@ interface SectionSummary {
   section: string;
   summary: string;
   motions: Array<{ motion: string; result: string; proposed_by: string; vote_tally: string }>;
+  boardMemberRequests: Array<{ member: string; request: string; category?: string }>;
   disagreements: Array<{ members_involved: string[]; topic: string; summary: string }>;
   complaints: Array<{ citizen_name: string; target: string; complaint_summary: string }>;
 }
@@ -125,6 +127,7 @@ Return JSON with this structure exactly:
   "section": "${header}",
   "summary": "short summary of this section",
   "motions": [{"motion": "description of the motion", "result": "passed OR failed", "proposed_by": "member name if mentioned", "vote_tally": "numerical vote count like 4-1, 5-0, 3-2, or unanimous"}],
+  "board_member_requests": [{"member": "board member name", "request": "what they requested or brought up", "category": "optional category like 'future agenda item', 'staff direction', 'information request', etc"}],
   "disagreements": [{"members_involved": ["member1", "member2"], "topic": "topic of disagreement", "summary": "brief description"}],
   "complaints": [{"citizen_name": "speaker name", "target": "who/what the complaint is about", "complaint_summary": "brief summary"}]
 }
@@ -135,6 +138,12 @@ IMPORTANT INSTRUCTIONS FOR MOTIONS:
 - A motion MUST have had a formal vote (voice vote, roll call, unanimous consent, etc.) to be included
 - If an item was mentioned in "board member requests" or "future agenda items" but NOT voted on, DO NOT include it as a motion
 - If you're unsure whether something was voted on, do NOT include it
+
+INSTRUCTIONS FOR BOARD MEMBER REQUESTS:
+- Include items that board members requested, suggested, or brought up that were NOT formally voted on
+- Common categories: future agenda items, staff direction/requests, information requests, policy suggestions
+- These are typically found in sections like "Board Member Requests", "Board Comments", or at the end of meetings
+- Do NOT duplicate items that were already voted on as motions
 
 For each motion's "result" field, use ONLY the exact words "passed" or "failed": 
   - Use "passed" if the motion was approved, adopted, carried, or received majority support
@@ -172,6 +181,7 @@ ${body.slice(0, 8000)}`;
         section: result.section || header,
         summary: result.summary || "",
         motions: Array.isArray(result.motions) ? result.motions : [],
+        boardMemberRequests: Array.isArray(result.board_member_requests) ? result.board_member_requests : [],
         disagreements: Array.isArray(result.disagreements) ? result.disagreements : [],
         complaints: Array.isArray(result.complaints) ? result.complaints : [],
       };
@@ -181,6 +191,7 @@ ${body.slice(0, 8000)}`;
         section: header,
         summary: "",
         motions: [],
+        boardMemberRequests: [],
         disagreements: [],
         complaints: [],
       };
@@ -265,6 +276,7 @@ ${JSON.stringify(sections, null, 2)}`;
       const aggregated = await this.aggregateSectionSummaries(sectionSummaries);
 
       const allMotions: Motion[] = [];
+      const allBoardMemberRequests: BoardMemberRequest[] = [];
       const allDisagreements: Disagreement[] = [];
       const allComplaints: CitizenComplaint[] = [];
 
@@ -275,6 +287,14 @@ ${JSON.stringify(sections, null, 2)}`;
             result: this.normalizeMotionResult(m.result, m.vote_tally),
             proposedBy: m.proposed_by || "Unknown",
             voteTally: m.vote_tally || "Not recorded",
+          });
+        });
+
+        section.boardMemberRequests.forEach(r => {
+          allBoardMemberRequests.push({
+            member: r.member,
+            request: r.request,
+            category: r.category,
           });
         });
 
@@ -302,11 +322,12 @@ ${JSON.stringify(sections, null, 2)}`;
         summary: s.summary,
       }));
 
-      console.log(`  Analysis complete: ${allMotions.length} motions, ${allDisagreements.length} disagreements, ${allComplaints.length} complaints`);
+      console.log(`  Analysis complete: ${allMotions.length} motions, ${allBoardMemberRequests.length} requests, ${allDisagreements.length} disagreements, ${allComplaints.length} complaints`);
 
       return {
         summary: aggregated.meeting_overview || "No summary available",
         motions: allMotions,
+        boardMemberRequests: allBoardMemberRequests,
         disagreements: allDisagreements,
         citizenComplaints: allComplaints,
         keywords,
@@ -317,6 +338,7 @@ ${JSON.stringify(sections, null, 2)}`;
       return {
         summary: "Error analyzing meeting transcript",
         motions: [],
+        boardMemberRequests: [],
         disagreements: [],
         citizenComplaints: [],
         keywords: [],
