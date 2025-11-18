@@ -223,7 +223,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const scrapedMeetings = await scraper.fetchMeetingList(
             county.swagitBaseUrl,
             meetingType.swagitViewId,
-            12
+            12,
+            meetingType.titleFilter || undefined
           );
 
           const existingMeetings = await storage.getMeetingsByType(meetingType.id);

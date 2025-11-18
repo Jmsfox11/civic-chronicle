@@ -9,10 +9,10 @@ export interface ScrapedMeeting {
 }
 
 export class SwagitScraper {
-  async fetchMeetingList(baseUrl: string, viewId: string, limit = 12): Promise<ScrapedMeeting[]> {
+  async fetchMeetingList(baseUrl: string, viewId: string, limit = 12, titleFilter?: string): Promise<ScrapedMeeting[]> {
     try {
       const url = `${baseUrl}/views/${viewId}/`;
-      console.log(`Fetching meeting list from: ${url}`);
+      console.log(`Fetching meeting list from: ${url}${titleFilter ? ` (filtering by: "${titleFilter}")` : ''}`);
       
       const response = await axios.get(url, {
         headers: {
@@ -55,6 +55,10 @@ export class SwagitScraper {
         const parsedDate = this.parseDate(dateText);
         
         if (parsedDate) {
+          if (titleFilter && !this.matchesTitleFilter(title, titleFilter)) {
+            return;
+          }
+          
           console.log(`Found meeting: ${title} (${dateText}) - Video ID: ${videoId}`);
           meetings.push({
             title,
@@ -93,6 +97,26 @@ export class SwagitScraper {
       console.error('Error fetching transcript:', error);
       return 'Error fetching transcript';
     }
+  }
+
+  private matchesTitleFilter(title: string, filter: string): boolean {
+    const lowerTitle = title.toLowerCase();
+    const parts = filter.split(' ');
+    
+    for (const part of parts) {
+      if (part.startsWith('!')) {
+        const excludeTerm = part.slice(1).toLowerCase();
+        if (lowerTitle.includes(excludeTerm)) {
+          return false;
+        }
+      } else {
+        if (!lowerTitle.includes(part.toLowerCase())) {
+          return false;
+        }
+      }
+    }
+    
+    return true;
   }
 
   private parseDate(dateStr: string): Date | null {

@@ -14,6 +14,7 @@ export const meetingTypes = pgTable("meeting_types", {
   countyId: varchar("county_id").notNull(),
   name: text("name").notNull(),
   swagitViewId: text("swagit_view_id").notNull(),
+  titleFilter: text("title_filter"),
 });
 
 export const meetings = pgTable("meetings", {
