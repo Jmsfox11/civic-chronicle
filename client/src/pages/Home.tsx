@@ -52,6 +52,7 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/meeting-types"] });
       if (selectedMeetingTypeId) {
         queryClient.invalidateQueries({ queryKey: [`/api/meeting-types/${selectedMeetingTypeId}/meetings`] });
       }
