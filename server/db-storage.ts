@@ -139,6 +139,49 @@ export class DbStorage implements IStorage {
   async deleteTranscriptChunksByMeeting(meetingId: string): Promise<void> {
     await db.delete(transcriptChunks).where(eq(transcriptChunks.meetingId, meetingId));
   }
+
+  async findSimilarChunks(queryEmbedding: number[], limit: number = 5): Promise<Array<{
+    id: string;
+    meetingId: string;
+    content: string;
+    similarity: number;
+  }>> {
+    const embeddingStr = JSON.stringify(queryEmbedding);
+    
+    const query = `
+      WITH chunk_similarities AS (
+        SELECT 
+          id,
+          meeting_id,
+          content,
+          embedding,
+          (
+            SELECT SUM((a.value)::float * (b.value)::float) / (
+              SQRT(SUM((a.value)::float * (a.value)::float)) * 
+              SQRT(SUM((b.value)::float * (b.value)::float))
+            )
+            FROM jsonb_array_elements_text(embedding::jsonb) WITH ORDINALITY AS a(value, idx)
+            JOIN jsonb_array_elements_text($1::jsonb) WITH ORDINALITY AS b(value, idx)
+              ON a.idx = b.idx
+          ) AS similarity
+        FROM transcript_chunks
+      )
+      SELECT id, meeting_id, content, similarity
+      FROM chunk_similarities
+      WHERE similarity IS NOT NULL
+      ORDER BY similarity DESC
+      LIMIT $2
+    `;
+
+    const result = await sql(query, [embeddingStr, limit]);
+    
+    return result.map((row: any) => ({
+      id: row.id,
+      meetingId: row.meeting_id,
+      content: row.content,
+      similarity: parseFloat(row.similarity),
+    }));
+  }
 }
 
 export const dbStorage = new DbStorage();

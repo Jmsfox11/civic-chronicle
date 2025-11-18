@@ -133,31 +133,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Generating embedding for user query...");
       const queryEmbedding = await embeddingService.generateEmbedding(content);
 
-      console.log("Retrieving all transcript chunks...");
-      const allChunks = await storage.getAllTranscriptChunks();
-      const meetings = await storage.getAllMeetings();
+      console.log("Finding relevant chunks using database semantic search...");
+      const relevantChunks = await storage.findSimilarChunks(queryEmbedding, 5);
       
-      const meetingMap = new Map(meetings.map(m => [m.id, m.title]));
-
-      const chunksWithEmbeddings = allChunks.map(chunk => ({
-        content: chunk.content,
-        meetingId: chunk.meetingId,
-        meetingTitle: meetingMap.get(chunk.meetingId),
-        embedding: JSON.parse(chunk.embedding) as number[],
-      }));
-
-      console.log("Finding relevant chunks using semantic search...");
-      const relevantChunks = await embeddingService.findRelevantChunks(
-        queryEmbedding,
-        chunksWithEmbeddings,
-        5
+      const meetingIds = Array.from(new Set(relevantChunks.map(c => c.meetingId)));
+      const meetings = await Promise.all(
+        meetingIds.map(id => storage.getMeeting(id))
       );
+      const meetingMap = new Map(meetings.filter(m => m).map(m => [m!.id, m!.title]));
 
       const meetingContext = relevantChunks
-        .map((chunk, idx) => `[Meeting: ${chunk.meetingTitle}]\n${chunk.content}\n(Relevance: ${(chunk.similarity * 100).toFixed(1)}%)\n`)
+        .map((chunk, idx) => `[Meeting: ${meetingMap.get(chunk.meetingId)}]\n${chunk.content}\n(Relevance: ${(chunk.similarity * 100).toFixed(1)}%)\n`)
         .join('\n---\n\n');
 
-      console.log(`Retrieved ${relevantChunks.length} relevant chunks`);
+      console.log(`Retrieved ${relevantChunks.length} relevant chunks from ${meetingIds.length} meetings`);
 
       const chatHistory = await storage.getChatMessages();
       const messages = chatHistory.map(m => ({ role: m.role, content: m.content }));
