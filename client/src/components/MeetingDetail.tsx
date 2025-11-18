@@ -74,6 +74,31 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
     });
   };
 
+  const formatVoteResult = (motion: Motion): string => {
+    const tally = motion.voteTally.trim();
+    const result = motion.result.charAt(0).toUpperCase() + motion.result.slice(1);
+    
+    const hasNumericVote = /\d+[-–—\/]\d+/.test(tally) || /\d+\s+to\s+\d+/i.test(tally);
+    const isUnanimous = /unanimous/i.test(tally);
+    
+    if (hasNumericVote) {
+      return `${result} ${tally}`;
+    }
+    
+    if (isUnanimous) {
+      return tally;
+    }
+    
+    const isVoiceVote = /voice\s+vote/i.test(tally);
+    const isNotRecorded = /not\s+recorded/i.test(tally);
+    
+    if (isVoiceVote || isNotRecorded) {
+      return result;
+    }
+    
+    return `${result} (${tally})`;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -125,7 +150,7 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Proposed By</TableHead>
-                        <TableHead>Vote Tally</TableHead>
+                        <TableHead>Result</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -133,8 +158,8 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
                         <TableCell className="font-medium" data-testid={`text-proposed-by-${idx}`}>
                           {motion.proposedBy}
                         </TableCell>
-                        <TableCell data-testid={`text-vote-tally-${idx}`}>
-                          <span className="text-sm">{motion.voteTally}</span>
+                        <TableCell data-testid={`text-vote-result-${idx}`}>
+                          <span className="text-sm">{formatVoteResult(motion)}</span>
                         </TableCell>
                       </TableRow>
                     </TableBody>
