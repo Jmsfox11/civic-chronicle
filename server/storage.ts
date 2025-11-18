@@ -106,6 +106,7 @@ export class MemStorage implements IStorage {
       disagreements: insertMeeting.disagreements ?? null,
       citizenComplaints: insertMeeting.citizenComplaints ?? null,
       keywords: insertMeeting.keywords ?? null,
+      sectionSummaries: insertMeeting.sectionSummaries ?? null,
       processedAt: insertMeeting.processedAt ?? null,
     };
     this.meetings.set(id, meeting);

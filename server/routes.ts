@@ -253,6 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               disagreements: analysis.disagreements as any,
               citizenComplaints: analysis.citizenComplaints as any,
               keywords: analysis.keywords as any,
+              sectionSummaries: analysis.sectionSummaries as any,
               processedAt: new Date(),
             });
 

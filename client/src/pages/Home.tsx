@@ -115,6 +115,7 @@ export default function Home() {
         motions: (selectedMeeting.motions as any) || [],
         disagreements: (selectedMeeting.disagreements as any) || [],
         citizenComplaints: (selectedMeeting.citizenComplaints as any) || [],
+        sectionSummaries: (selectedMeeting.sectionSummaries as any) || [],
       }
     : null;
 

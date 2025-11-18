@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -9,7 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Calendar, FileText, CheckCircle2, Users, MessageSquare } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Calendar, FileText, CheckCircle2, Users, MessageSquare, ChevronDown, ChevronRight, List } from "lucide-react";
 import { format } from "date-fns";
 
 interface Motion {
@@ -31,6 +34,11 @@ interface CitizenComplaint {
   summary: string;
 }
 
+interface SectionSummary {
+  section: string;
+  summary: string;
+}
+
 interface MeetingDetailProps {
   meeting: {
     id: string;
@@ -40,10 +48,25 @@ interface MeetingDetailProps {
     motions: Motion[];
     disagreements: Disagreement[];
     citizenComplaints: CitizenComplaint[];
+    sectionSummaries?: SectionSummary[];
   };
 }
 
 export function MeetingDetail({ meeting }: MeetingDetailProps) {
+  const [openSections, setOpenSections] = useState<Set<number>>(new Set());
+
+  const toggleSection = (index: number) => {
+    setOpenSections(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -172,6 +195,48 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
                     <Separator className="mt-4" />
                   )}
                 </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {meeting.sectionSummaries && meeting.sectionSummaries.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <List className="h-5 w-5" />
+              Section Summaries
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {meeting.sectionSummaries.map((section, idx) => (
+                <Collapsible
+                  key={idx}
+                  open={openSections.has(idx)}
+                  onOpenChange={() => toggleSection(idx)}
+                >
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="flex items-center gap-2 w-full justify-start"
+                      data-testid={`button-toggle-section-${idx}`}
+                    >
+                      {openSections.has(idx) ? (
+                        <ChevronDown className="h-4 w-4 flex-shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 flex-shrink-0" />
+                      )}
+                      <span className="text-sm font-medium">{section.section}</span>
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pl-8 pr-3 pb-3 pt-2">
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {section.summary}
+                    </p>
+                  </CollapsibleContent>
+                </Collapsible>
               ))}
             </div>
           </CardContent>

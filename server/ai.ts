@@ -11,6 +11,7 @@ export interface MeetingAnalysis {
   disagreements: Disagreement[];
   citizenComplaints: CitizenComplaint[];
   keywords: KeywordData[];
+  sectionSummaries: Array<{ section: string; summary: string }>;
 }
 
 interface SectionSummary {
@@ -57,7 +58,34 @@ export class AIService {
     return structured;
   }
 
-  private normalizeMotionResult(result: string): "passed" | "failed" {
+  private parseVoteTally(voteTally: string): { yesVotes: number; noVotes: number } | null {
+    const normalized = voteTally.trim().replace(/[()]/g, '');
+    const patterns = [
+      /(\d+)\s*[-–—\/]\s*(\d+)/,
+      /(\d+)\s+to\s+(\d+)/i,
+    ];
+    
+    for (const pattern of patterns) {
+      const match = normalized.match(pattern);
+      if (match) {
+        return {
+          yesVotes: parseInt(match[1], 10),
+          noVotes: parseInt(match[2], 10),
+        };
+      }
+    }
+    
+    return null;
+  }
+
+  private normalizeMotionResult(result: string, voteTally?: string): "passed" | "failed" {
+    if (voteTally) {
+      const votes = this.parseVoteTally(voteTally);
+      if (votes) {
+        return votes.yesVotes > votes.noVotes ? 'passed' : 'failed';
+      }
+    }
+    
     const normalized = result.toLowerCase().trim();
     
     const passingTerms = [
@@ -237,7 +265,7 @@ ${JSON.stringify(sections, null, 2)}`;
         section.motions.forEach(m => {
           allMotions.push({
             text: m.motion,
-            result: this.normalizeMotionResult(m.result),
+            result: this.normalizeMotionResult(m.result, m.vote_tally),
             proposedBy: m.proposed_by || "Unknown",
             voteTally: m.vote_tally || "Not recorded",
           });
@@ -262,6 +290,11 @@ ${JSON.stringify(sections, null, 2)}`;
 
       const keywords = this.extractKeywords(transcript);
 
+      const sectionSummariesForDisplay = sectionSummaries.map(s => ({
+        section: s.section,
+        summary: s.summary,
+      }));
+
       console.log(`  Analysis complete: ${allMotions.length} motions, ${allDisagreements.length} disagreements, ${allComplaints.length} complaints`);
 
       return {
@@ -270,6 +303,7 @@ ${JSON.stringify(sections, null, 2)}`;
         disagreements: allDisagreements,
         citizenComplaints: allComplaints,
         keywords,
+        sectionSummaries: sectionSummariesForDisplay,
       };
     } catch (error) {
       console.error("Error analyzing transcript:", error);
@@ -279,6 +313,7 @@ ${JSON.stringify(sections, null, 2)}`;
         disagreements: [],
         citizenComplaints: [],
         keywords: [],
+        sectionSummaries: [],
       };
     }
   }

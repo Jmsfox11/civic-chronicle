@@ -29,6 +29,7 @@ export const meetings = pgTable("meetings", {
   disagreements: jsonb("disagreements"),
   citizenComplaints: jsonb("citizen_complaints"),
   keywords: jsonb("keywords"),
+  sectionSummaries: jsonb("section_summaries"),
   processedAt: timestamp("processed_at"),
 });
 
@@ -88,4 +89,9 @@ export interface CitizenComplaint {
 export interface KeywordData {
   keyword: string;
   count: number;
+}
+
+export interface SectionSummary {
+  section: string;
+  summary: string;
 }
