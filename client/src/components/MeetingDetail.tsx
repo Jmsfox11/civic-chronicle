@@ -75,8 +75,12 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
   };
 
   const formatVoteResult = (motion: Motion): string => {
-    const tally = motion.voteTally.trim();
+    const tally = motion.voteTally?.trim() || '';
     const result = motion.result.charAt(0).toUpperCase() + motion.result.slice(1);
+    
+    if (!tally) {
+      return result;
+    }
     
     const hasNumericVote = /\d+[-–—\/]\d+/.test(tally) || /\d+\s+to\s+\d+/i.test(tally);
     const isUnanimous = /unanimous/i.test(tally);
