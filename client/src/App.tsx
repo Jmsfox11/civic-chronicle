@@ -66,6 +66,9 @@ function AppContent() {
     return acc;
   }, {});
 
+  console.log("Total meetings fetched:", meetings.length);
+  console.log("Meeting counts by type:", meetingCountByType);
+
   const countiesWithTypes = counties.map((county) => ({
     id: county.id,
     name: county.name,
