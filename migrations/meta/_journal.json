@@ -15,6 +15,13 @@
       "when": 1763428602771,
       "tag": "0001_windy_otto_octavius",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1763429326424,
+      "tag": "0002_skinny_vampiro",
+      "breakpoints": true
     }
   ]
 }

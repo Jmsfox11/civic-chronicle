@@ -22,6 +22,12 @@ interface Motion {
   voteTally: string;
 }
 
+interface BoardMemberRequest {
+  member: string;
+  request: string;
+  category?: string;
+}
+
 interface Disagreement {
   topic: string;
   members: string[];
@@ -46,6 +52,7 @@ interface MeetingDetailProps {
     date: Date;
     summary: string;
     motions: Motion[];
+    boardMemberRequests?: BoardMemberRequest[];
     disagreements: Disagreement[];
     citizenComplaints: CitizenComplaint[];
     sectionSummaries?: SectionSummary[];
@@ -133,6 +140,39 @@ export function MeetingDetail({ meeting }: MeetingDetailProps) {
                     </TableBody>
                   </Table>
                   {idx < meeting.motions.length - 1 && <Separator />}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {meeting.boardMemberRequests && meeting.boardMemberRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              Board Member Requests
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {meeting.boardMemberRequests.map((request, idx) => (
+                <div key={idx}>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <span className="text-sm font-medium">{request.member}</span>
+                    {request.category && (
+                      <Badge variant="secondary" data-testid={`badge-request-category-${idx}`}>
+                        {request.category}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-sm text-muted-foreground" data-testid={`text-request-${idx}`}>
+                    {request.request}
+                  </p>
+                  {idx < (meeting.boardMemberRequests?.length ?? 0) - 1 && (
+                    <Separator className="mt-4" />
+                  )}
                 </div>
               ))}
             </div>

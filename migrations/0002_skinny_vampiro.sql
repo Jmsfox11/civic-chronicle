@@ -1,0 +1,1 @@
+ALTER TABLE "meetings" ADD COLUMN "board_member_requests" jsonb;

@@ -113,6 +113,7 @@ export default function Home() {
         date: new Date(selectedMeeting.date),
         summary: selectedMeeting.summary || "No summary available",
         motions: (selectedMeeting.motions as any) || [],
+        boardMemberRequests: (selectedMeeting.boardMemberRequests as any) || [],
         disagreements: (selectedMeeting.disagreements as any) || [],
         citizenComplaints: (selectedMeeting.citizenComplaints as any) || [],
         sectionSummaries: (selectedMeeting.sectionSummaries as any) || [],
