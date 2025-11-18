@@ -6,6 +6,7 @@ import {
   meetingTypes,
   meetings,
   chatMessages,
+  transcriptChunks,
   type County,
   type InsertCounty,
   type MeetingType,
@@ -14,6 +15,8 @@ import {
   type InsertMeeting,
   type ChatMessage,
   type InsertChatMessage,
+  type TranscriptChunk,
+  type InsertTranscriptChunk,
 } from "@shared/schema";
 import type { IStorage } from "./storage";
 
@@ -103,6 +106,38 @@ export class DbStorage implements IStorage {
 
   async clearChatHistory(): Promise<void> {
     await db.delete(chatMessages);
+  }
+
+  async createTranscriptChunk(insertChunk: InsertTranscriptChunk): Promise<TranscriptChunk> {
+    const result = await db
+      .insert(transcriptChunks)
+      .values(insertChunk)
+      .returning();
+    return result[0];
+  }
+
+  async createTranscriptChunks(insertChunks: InsertTranscriptChunk[]): Promise<TranscriptChunk[]> {
+    if (insertChunks.length === 0) return [];
+    const result = await db
+      .insert(transcriptChunks)
+      .values(insertChunks)
+      .returning();
+    return result;
+  }
+
+  async getTranscriptChunksByMeeting(meetingId: string): Promise<TranscriptChunk[]> {
+    return await db
+      .select()
+      .from(transcriptChunks)
+      .where(eq(transcriptChunks.meetingId, meetingId));
+  }
+
+  async getAllTranscriptChunks(): Promise<TranscriptChunk[]> {
+    return await db.select().from(transcriptChunks);
+  }
+
+  async deleteTranscriptChunksByMeeting(meetingId: string): Promise<void> {
+    await db.delete(transcriptChunks).where(eq(transcriptChunks.meetingId, meetingId));
   }
 }
 
