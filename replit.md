@@ -11,6 +11,10 @@ Preferred communication style: Simple, everyday language.
 ## Recent Updates
 
 ### November 18, 2025 (Latest)
+- ✅ **Updated section header parsing** to support all meeting type formats
+  - Regex now matches School Board `[2.B. text]`, Supervisors `[B. text]`, and Planning Commission `[III. text]` formats
+  - Meetings now properly segmented for detailed section-level analysis across all county types
+  - Updated AI prompt to recognize all three header formats
 - ✅ **Enhanced meeting summaries** to be more comprehensive
   - Summaries now combine overview, key topics (bulleted), and key takeaways (bulleted)
   - Replaced truncated 2-3 sentence summaries with detailed multi-paragraph summaries

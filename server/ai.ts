@@ -36,12 +36,16 @@ interface AggregatedSummary {
 
 const SYSTEM_PROMPT = 
   "You are a civic meeting summarization assistant. Be concise, factual, and neutral. " +
-  "The input contains section headers in square brackets like '[5.A. Budget - Smith]'. " +
+  "The input contains section headers in square brackets like '[2.B. Budget - Smith]', '[B. Adoption of Agenda]', or '[III. Public Comments]'. " +
   "Use them as context anchors.";
 
 export class AIService {
   private extractSections(transcript: string): Array<{ header: string; body: string }> {
-    const headerPattern = /(\[[0-9]+\.[A-Z].*?\])/g;
+    // Match section headers in any of these formats:
+    // School Board: [2.B. Accept or Modify the Agenda - School Board]
+    // Board of Supervisors: [B. Adoption of Agenda – Additions or Deletions]
+    // Planning Commission: [III. Adoption of the Agenda]
+    const headerPattern = /(\[(?:[0-9]+\.[A-Z]|[A-Z]|[IVX]+)\.?\s+.*?\])/g;
     const parts = transcript.split(headerPattern);
     const structured: Array<{ header: string; body: string }> = [];
 
