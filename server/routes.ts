@@ -250,6 +250,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               transcript,
               summary: analysis.summary,
               motions: analysis.motions as any,
+              boardMemberRequests: analysis.boardMemberRequests as any,
               disagreements: analysis.disagreements as any,
               citizenComplaints: analysis.citizenComplaints as any,
               keywords: analysis.keywords as any,

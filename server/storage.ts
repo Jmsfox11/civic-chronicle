@@ -103,6 +103,7 @@ export class MemStorage implements IStorage {
       transcript: insertMeeting.transcript ?? null,
       summary: insertMeeting.summary ?? null,
       motions: insertMeeting.motions ?? null,
+      boardMemberRequests: insertMeeting.boardMemberRequests ?? null,
       disagreements: insertMeeting.disagreements ?? null,
       citizenComplaints: insertMeeting.citizenComplaints ?? null,
       keywords: insertMeeting.keywords ?? null,
