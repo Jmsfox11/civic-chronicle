@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Link } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -7,7 +7,10 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { Settings } from "lucide-react";
 import Home from "@/pages/Home";
+import Admin from "@/pages/Admin";
 import InitSetup from "@/pages/InitSetup";
 import NotFound from "@/pages/not-found";
 import { useState } from "react";
@@ -18,6 +21,9 @@ function Router({ selectedMeetingTypeId }: { selectedMeetingTypeId: string | nul
     <Switch>
       <Route path="/">
         {() => <Home selectedMeetingTypeId={selectedMeetingTypeId} />}
+      </Route>
+      <Route path="/admin">
+        {() => <Admin />}
       </Route>
       <Route component={NotFound} />
     </Switch>
@@ -112,7 +118,15 @@ function AppContent() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <h1 className="text-xl font-semibold">Local Government Meeting Tracker</h1>
             </div>
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <Link href="/admin">
+                <Button variant="ghost" size="sm" data-testid="button-admin">
+                  <Settings className="h-4 w-4 mr-2" />
+                  Admin
+                </Button>
+              </Link>
+              <ThemeToggle />
+            </div>
           </header>
           <main className="flex-1 min-h-0">
             <Router selectedMeetingTypeId={selectedMeetingTypeId} />
