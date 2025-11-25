@@ -19,7 +19,7 @@ export const meetingTypes = pgTable("meeting_types", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   countyId: varchar("county_id").notNull(),
   name: text("name").notNull(),
-  swagitBaseUrl: text("swagit_base_url"),
+  swagitBaseUrl: text("swagit_base_url").notNull(),
   swagitViewId: text("swagit_view_id").notNull(),
   titleFilter: text("title_filter"),
 });
