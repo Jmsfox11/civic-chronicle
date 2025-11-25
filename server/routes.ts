@@ -213,7 +213,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/keywords/search", async (req, res) => {
     try {
-      const { keyword } = req.body;
+      const { keyword, stateId, countyId, meetingTypeId } = req.body;
       if (!keyword) {
         return res.status(400).json({ error: "Keyword required" });
       }
@@ -221,7 +221,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const escapedKeyword = escapeRegex(keyword);
 
-      const meetings = await storage.getAllMeetings();
+      let meetings = await storage.getAllMeetings();
+      
+      if (meetingTypeId) {
+        meetings = meetings.filter(m => m.meetingTypeId === meetingTypeId);
+      } else if (countyId) {
+        const meetingTypes = await storage.getMeetingTypesByCounty(countyId);
+        const meetingTypeIds = new Set(meetingTypes.map(mt => mt.id));
+        meetings = meetings.filter(m => meetingTypeIds.has(m.meetingTypeId));
+      } else if (stateId) {
+        const counties = await storage.getCountiesByState(stateId);
+        const countyIds = new Set(counties.map(c => c.id));
+        const meetingTypes = await storage.getAllMeetingTypes();
+        const meetingTypeIds = new Set(
+          meetingTypes.filter(mt => countyIds.has(mt.countyId)).map(mt => mt.id)
+        );
+        meetings = meetings.filter(m => meetingTypeIds.has(m.meetingTypeId));
+      }
+
       const results = meetings
         .filter(m => m.transcript && m.transcript.toLowerCase().includes(keyword.toLowerCase()))
         .map(m => {
@@ -260,7 +277,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/keywords/top", async (req, res) => {
     try {
-      const meetings = await storage.getAllMeetings();
+      const { stateId, countyId, meetingTypeId } = req.query;
+      
+      let meetings = await storage.getAllMeetings();
+      
+      if (meetingTypeId) {
+        meetings = meetings.filter(m => m.meetingTypeId === meetingTypeId);
+      } else if (countyId) {
+        const meetingTypes = await storage.getMeetingTypesByCounty(countyId as string);
+        const meetingTypeIds = new Set(meetingTypes.map(mt => mt.id));
+        meetings = meetings.filter(m => meetingTypeIds.has(m.meetingTypeId));
+      } else if (stateId) {
+        const counties = await storage.getCountiesByState(stateId as string);
+        const countyIds = new Set(counties.map(c => c.id));
+        const meetingTypes = await storage.getAllMeetingTypes();
+        const meetingTypeIds = new Set(
+          meetingTypes.filter(mt => countyIds.has(mt.countyId)).map(mt => mt.id)
+        );
+        meetings = meetings.filter(m => meetingTypeIds.has(m.meetingTypeId));
+      }
+      
       const allKeywords = new Map<string, number>();
 
       meetings.forEach(meeting => {
@@ -294,7 +330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/chat/messages", async (req, res) => {
     try {
-      const { content } = req.body;
+      const { content, stateId, countyId, meetingTypeId } = req.body;
       if (!content) {
         return res.status(400).json({ error: "Message content required" });
       }
@@ -308,7 +344,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const queryEmbedding = await embeddingService.generateEmbedding(content);
 
       console.log("Finding relevant chunks using database semantic search...");
-      const relevantChunks = await storage.findSimilarChunks(queryEmbedding, 5);
+      let allChunks = await storage.findSimilarChunks(queryEmbedding, 20);
+      
+      if (meetingTypeId || countyId || stateId) {
+        const allMeetingIds = Array.from(new Set(allChunks.map(c => c.meetingId)));
+        const allMeetings = await Promise.all(
+          allMeetingIds.map(id => storage.getMeeting(id))
+        );
+        
+        let allowedMeetingIds = new Set<string>();
+        
+        if (meetingTypeId) {
+          allowedMeetingIds = new Set(
+            allMeetings.filter(m => m && m.meetingTypeId === meetingTypeId).map(m => m!.id)
+          );
+        } else if (countyId) {
+          const meetingTypes = await storage.getMeetingTypesByCounty(countyId);
+          const meetingTypeIds = new Set(meetingTypes.map(mt => mt.id));
+          allowedMeetingIds = new Set(
+            allMeetings.filter(m => m && meetingTypeIds.has(m.meetingTypeId)).map(m => m!.id)
+          );
+        } else if (stateId) {
+          const counties = await storage.getCountiesByState(stateId);
+          const countyIds = new Set(counties.map(c => c.id));
+          const meetingTypes = await storage.getAllMeetingTypes();
+          const meetingTypeIds = new Set(
+            meetingTypes.filter(mt => countyIds.has(mt.countyId)).map(mt => mt.id)
+          );
+          allowedMeetingIds = new Set(
+            allMeetings.filter(m => m && meetingTypeIds.has(m.meetingTypeId)).map(m => m!.id)
+          );
+        }
+        
+        allChunks = allChunks.filter(c => allowedMeetingIds.has(c.meetingId));
+      }
+      
+      const relevantChunks = allChunks.slice(0, 5);
       
       const meetingIds = Array.from(new Set(relevantChunks.map(c => c.meetingId)));
       const meetings = await Promise.all(
