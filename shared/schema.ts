@@ -13,13 +13,13 @@ export const counties = pgTable("counties", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   stateId: varchar("state_id"),
   name: text("name").notNull(),
-  swagitBaseUrl: text("swagit_base_url").notNull(),
 });
 
 export const meetingTypes = pgTable("meeting_types", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   countyId: varchar("county_id").notNull(),
   name: text("name").notNull(),
+  swagitBaseUrl: text("swagit_base_url"),
   swagitViewId: text("swagit_view_id").notNull(),
   titleFilter: text("title_filter"),
 });
