@@ -11,7 +11,7 @@ import Home from "@/pages/Home";
 import InitSetup from "@/pages/InitSetup";
 import NotFound from "@/pages/not-found";
 import { useState } from "react";
-import type { County, MeetingType } from "@shared/schema";
+import type { State, County, MeetingType } from "@shared/schema";
 
 function Router({ selectedMeetingTypeId }: { selectedMeetingTypeId: string | null }) {
   return (
@@ -27,7 +27,11 @@ function Router({ selectedMeetingTypeId }: { selectedMeetingTypeId: string | nul
 function AppContent() {
   const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState<string | null>(null);
 
-  const { data: counties = [], isLoading } = useQuery<County[]>({
+  const { data: states = [], isLoading: statesLoading } = useQuery<State[]>({
+    queryKey: ["/api/states"],
+  });
+
+  const { data: counties = [], isLoading: countiesLoading } = useQuery<County[]>({
     queryKey: ["/api/counties"],
   });
 
@@ -46,8 +50,11 @@ function AppContent() {
   };
 
   const handleSetupComplete = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/states"] });
     queryClient.invalidateQueries({ queryKey: ["/api/counties"] });
   };
+
+  const isLoading = statesLoading || countiesLoading;
 
   if (isLoading) {
     return (
@@ -57,7 +64,7 @@ function AppContent() {
     );
   }
 
-  if (counties.length === 0) {
+  if (states.length === 0 && counties.length === 0) {
     return <InitSetup onComplete={handleSetupComplete} />;
   }
 
@@ -69,15 +76,21 @@ function AppContent() {
   console.log("Total meetings fetched:", meetings.length);
   console.log("Meeting counts by type:", meetingCountByType);
 
-  const countiesWithTypes = counties.map((county) => ({
-    id: county.id,
-    name: county.name,
-    meetingTypes: allMeetingTypes
-      .filter((mt) => mt.countyId === county.id)
-      .map((mt) => ({
-        id: mt.id,
-        name: mt.name,
-        count: meetingCountByType[mt.id] || 0,
+  const statesWithCounties = states.map((state) => ({
+    id: state.id,
+    name: state.name,
+    counties: counties
+      .filter((county) => county.stateId === state.id)
+      .map((county) => ({
+        id: county.id,
+        name: county.name,
+        meetingTypes: allMeetingTypes
+          .filter((mt) => mt.countyId === county.id)
+          .map((mt) => ({
+            id: mt.id,
+            name: mt.name,
+            count: meetingCountByType[mt.id] || 0,
+          })),
       })),
   }));
 
@@ -89,7 +102,7 @@ function AppContent() {
     <SidebarProvider style={style as React.CSSProperties}>
       <div className="flex h-screen w-full">
         <AppSidebar
-          counties={countiesWithTypes}
+          states={statesWithCounties}
           selectedMeetingTypeId={selectedMeetingTypeId}
           onSelectMeetingType={handleSelectMeetingType}
         />
