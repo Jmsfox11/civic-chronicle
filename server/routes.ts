@@ -158,6 +158,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/meeting-types/:id", async (req, res) => {
     try {
       const { name, countyId, swagitBaseUrl, swagitViewId, titleFilter } = req.body;
+      if (!name || !countyId || !swagitBaseUrl || !swagitViewId) {
+        return res.status(400).json({ error: "Name, countyId, swagitBaseUrl, and swagitViewId required" });
+      }
       const meetingType = await storage.updateMeetingType(req.params.id, { name, countyId, swagitBaseUrl, swagitViewId, titleFilter });
       if (!meetingType) {
         return res.status(404).json({ error: "Meeting type not found" });
