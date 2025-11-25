@@ -60,7 +60,29 @@ export const transcriptChunks = pgTable("transcript_chunks", {
 
 export const insertStateSchema = createInsertSchema(states).omit({ id: true });
 export const insertCountySchema = createInsertSchema(counties).omit({ id: true });
-export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true });
+const swagitBaseUrlValidation = z.string().trim().min(1, "Swagit Base URL is required").url("Must be a valid URL");
+const swagitViewIdValidation = z.string().trim().min(1, "Swagit View ID is required");
+
+export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true }).extend({
+  swagitBaseUrl: swagitBaseUrlValidation,
+  swagitViewId: swagitViewIdValidation,
+  titleFilter: z.string().nullable().optional(),
+});
+export const updateMeetingTypeSchema = z.object({
+  name: z.string().trim().min(1, "Name cannot be empty").or(z.undefined()),
+  countyId: z.string().trim().min(1, "County ID cannot be empty").or(z.undefined()),
+  swagitBaseUrl: swagitBaseUrlValidation.or(z.undefined()),
+  swagitViewId: swagitViewIdValidation.or(z.undefined()),
+  titleFilter: z.string().nullable().optional(),
+}).refine(
+  (data) => {
+    if (data.swagitBaseUrl !== undefined || data.swagitViewId !== undefined) {
+      return data.swagitBaseUrl !== undefined && data.swagitViewId !== undefined;
+    }
+    return true;
+  },
+  { message: "Both swagitBaseUrl and swagitViewId must be provided together" }
+);
 export const insertMeetingSchema = createInsertSchema(meetings).omit({ id: true });
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
 export const insertTranscriptChunkSchema = createInsertSchema(transcriptChunks).omit({ id: true, createdAt: true });

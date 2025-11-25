@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { scraper } from "./scraper";
 import { aiService } from "./ai";
 import { embeddingService } from "./embedding";
+import { insertMeetingTypeSchema, updateMeetingTypeSchema } from "@shared/schema";
 import { z } from "zod";
 import cron from "node-cron";
 
@@ -144,29 +145,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/meeting-types", async (req, res) => {
     try {
-      const { name, countyId, swagitBaseUrl, swagitViewId, titleFilter } = req.body;
-      if (!name || !countyId || !swagitBaseUrl || !swagitViewId) {
-        return res.status(400).json({ error: "Name, countyId, swagitBaseUrl, and swagitViewId required" });
-      }
-      const meetingType = await storage.createMeetingType({ name, countyId, swagitBaseUrl, swagitViewId, titleFilter });
+      const validated = insertMeetingTypeSchema.parse(req.body);
+      const meetingType = await storage.createMeetingType(validated);
       res.json(meetingType);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
       res.status(500).json({ error: "Failed to create meeting type" });
     }
   });
 
   app.put("/api/meeting-types/:id", async (req, res) => {
     try {
-      const { name, countyId, swagitBaseUrl, swagitViewId, titleFilter } = req.body;
-      if (!name || !countyId || !swagitBaseUrl || !swagitViewId) {
-        return res.status(400).json({ error: "Name, countyId, swagitBaseUrl, and swagitViewId required" });
-      }
-      const meetingType = await storage.updateMeetingType(req.params.id, { name, countyId, swagitBaseUrl, swagitViewId, titleFilter });
+      const validated = updateMeetingTypeSchema.parse(req.body);
+      const meetingType = await storage.updateMeetingType(req.params.id, validated);
       if (!meetingType) {
         return res.status(404).json({ error: "Meeting type not found" });
       }
       res.json(meetingType);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
       res.status(500).json({ error: "Failed to update meeting type" });
     }
   });
