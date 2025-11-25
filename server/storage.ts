@@ -1,4 +1,6 @@
 import {
+  type State,
+  type InsertState,
   type County,
   type InsertCounty,
   type MeetingType,
@@ -11,14 +13,25 @@ import {
 import { randomUUID } from "crypto";
 
 export interface IStorage {
+  getAllStates(): Promise<State[]>;
+  getState(id: string): Promise<State | undefined>;
+  createState(state: InsertState): Promise<State>;
+  updateState(id: string, state: Partial<State>): Promise<State | undefined>;
+  deleteState(id: string): Promise<void>;
+
   getAllCounties(): Promise<County[]>;
+  getCountiesByState(stateId: string): Promise<County[]>;
   getCounty(id: string): Promise<County | undefined>;
   createCounty(county: InsertCounty): Promise<County>;
+  updateCounty(id: string, county: Partial<County>): Promise<County | undefined>;
+  deleteCounty(id: string): Promise<void>;
 
   getAllMeetingTypes(): Promise<MeetingType[]>;
   getMeetingTypesByCounty(countyId: string): Promise<MeetingType[]>;
   getMeetingType(id: string): Promise<MeetingType | undefined>;
   createMeetingType(meetingType: InsertMeetingType): Promise<MeetingType>;
+  updateMeetingType(id: string, meetingType: Partial<MeetingType>): Promise<MeetingType | undefined>;
+  deleteMeetingType(id: string): Promise<void>;
 
   getMeetingsByType(meetingTypeId: string): Promise<Meeting[]>;
   getMeeting(id: string): Promise<Meeting | undefined>;
@@ -39,20 +52,53 @@ export interface IStorage {
 }
 
 export class MemStorage implements IStorage {
+  private states: Map<string, State>;
   private counties: Map<string, County>;
   private meetingTypes: Map<string, MeetingType>;
   private meetings: Map<string, Meeting>;
   private chatMessages: Map<string, ChatMessage>;
 
   constructor() {
+    this.states = new Map();
     this.counties = new Map();
     this.meetingTypes = new Map();
     this.meetings = new Map();
     this.chatMessages = new Map();
   }
 
+  async getAllStates(): Promise<State[]> {
+    return Array.from(this.states.values());
+  }
+
+  async getState(id: string): Promise<State | undefined> {
+    return this.states.get(id);
+  }
+
+  async createState(insertState: InsertState): Promise<State> {
+    const id = randomUUID();
+    const state: State = { ...insertState, id };
+    this.states.set(id, state);
+    return state;
+  }
+
+  async updateState(id: string, updates: Partial<State>): Promise<State | undefined> {
+    const state = this.states.get(id);
+    if (!state) return undefined;
+    const updated = { ...state, ...updates };
+    this.states.set(id, updated);
+    return updated;
+  }
+
+  async deleteState(id: string): Promise<void> {
+    this.states.delete(id);
+  }
+
   async getAllCounties(): Promise<County[]> {
     return Array.from(this.counties.values());
+  }
+
+  async getCountiesByState(stateId: string): Promise<County[]> {
+    return Array.from(this.counties.values()).filter(c => c.stateId === stateId);
   }
 
   async getCounty(id: string): Promise<County | undefined> {
@@ -61,9 +107,21 @@ export class MemStorage implements IStorage {
 
   async createCounty(insertCounty: InsertCounty): Promise<County> {
     const id = randomUUID();
-    const county: County = { ...insertCounty, id };
+    const county: County = { ...insertCounty, id, stateId: insertCounty.stateId || null };
     this.counties.set(id, county);
     return county;
+  }
+
+  async updateCounty(id: string, updates: Partial<County>): Promise<County | undefined> {
+    const county = this.counties.get(id);
+    if (!county) return undefined;
+    const updated = { ...county, ...updates };
+    this.counties.set(id, updated);
+    return updated;
+  }
+
+  async deleteCounty(id: string): Promise<void> {
+    this.counties.delete(id);
   }
 
   async getAllMeetingTypes(): Promise<MeetingType[]> {
@@ -89,6 +147,18 @@ export class MemStorage implements IStorage {
     };
     this.meetingTypes.set(id, meetingType);
     return meetingType;
+  }
+
+  async updateMeetingType(id: string, updates: Partial<MeetingType>): Promise<MeetingType | undefined> {
+    const meetingType = this.meetingTypes.get(id);
+    if (!meetingType) return undefined;
+    const updated = { ...meetingType, ...updates };
+    this.meetingTypes.set(id, updated);
+    return updated;
+  }
+
+  async deleteMeetingType(id: string): Promise<void> {
+    this.meetingTypes.delete(id);
   }
 
   async getMeetingsByType(meetingTypeId: string): Promise<Meeting[]> {

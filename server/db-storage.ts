@@ -2,11 +2,14 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { eq, desc } from "drizzle-orm";
 import {
+  states,
   counties,
   meetingTypes,
   meetings,
   chatMessages,
   transcriptChunks,
+  type State,
+  type InsertState,
   type County,
   type InsertCounty,
   type MeetingType,
@@ -24,8 +27,42 @@ const sql = neon(process.env.DATABASE_URL!);
 const db = drizzle(sql);
 
 export class DbStorage implements IStorage {
+  async getAllStates(): Promise<State[]> {
+    return await db.select().from(states);
+  }
+
+  async getState(id: string): Promise<State | undefined> {
+    const result = await db.select().from(states).where(eq(states.id, id));
+    return result[0];
+  }
+
+  async createState(insertState: InsertState): Promise<State> {
+    const result = await db.insert(states).values(insertState).returning();
+    return result[0];
+  }
+
+  async updateState(id: string, updates: Partial<State>): Promise<State | undefined> {
+    const result = await db
+      .update(states)
+      .set(updates)
+      .where(eq(states.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteState(id: string): Promise<void> {
+    await db.delete(states).where(eq(states.id, id));
+  }
+
   async getAllCounties(): Promise<County[]> {
     return await db.select().from(counties);
+  }
+
+  async getCountiesByState(stateId: string): Promise<County[]> {
+    return await db
+      .select()
+      .from(counties)
+      .where(eq(counties.stateId, stateId));
   }
 
   async getCounty(id: string): Promise<County | undefined> {
@@ -36,6 +73,19 @@ export class DbStorage implements IStorage {
   async createCounty(insertCounty: InsertCounty): Promise<County> {
     const result = await db.insert(counties).values(insertCounty).returning();
     return result[0];
+  }
+
+  async updateCounty(id: string, updates: Partial<County>): Promise<County | undefined> {
+    const result = await db
+      .update(counties)
+      .set(updates)
+      .where(eq(counties.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteCounty(id: string): Promise<void> {
+    await db.delete(counties).where(eq(counties.id, id));
   }
 
   async getAllMeetingTypes(): Promise<MeetingType[]> {
@@ -63,6 +113,19 @@ export class DbStorage implements IStorage {
       .values(insertMeetingType)
       .returning();
     return result[0];
+  }
+
+  async updateMeetingType(id: string, updates: Partial<MeetingType>): Promise<MeetingType | undefined> {
+    const result = await db
+      .update(meetingTypes)
+      .set(updates)
+      .where(eq(meetingTypes.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteMeetingType(id: string): Promise<void> {
+    await db.delete(meetingTypes).where(eq(meetingTypes.id, id));
   }
 
   async getMeetingsByType(meetingTypeId: string): Promise<Meeting[]> {
