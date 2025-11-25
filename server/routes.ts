@@ -13,12 +13,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(200).json({ status: "ok" });
   });
 
+  // States routes
+  app.get("/api/states", async (req, res) => {
+    try {
+      const states = await storage.getAllStates();
+      res.json(states);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch states" });
+    }
+  });
+
+  app.get("/api/states/:id", async (req, res) => {
+    try {
+      const state = await storage.getState(req.params.id);
+      if (!state) {
+        return res.status(404).json({ error: "State not found" });
+      }
+      res.json(state);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch state" });
+    }
+  });
+
+  app.post("/api/states", async (req, res) => {
+    try {
+      const { name, abbreviation } = req.body;
+      if (!name || !abbreviation) {
+        return res.status(400).json({ error: "Name and abbreviation required" });
+      }
+      const state = await storage.createState({ name, abbreviation });
+      res.json(state);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create state" });
+    }
+  });
+
+  app.put("/api/states/:id", async (req, res) => {
+    try {
+      const { name, abbreviation } = req.body;
+      const state = await storage.updateState(req.params.id, { name, abbreviation });
+      if (!state) {
+        return res.status(404).json({ error: "State not found" });
+      }
+      res.json(state);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update state" });
+    }
+  });
+
+  app.delete("/api/states/:id", async (req, res) => {
+    try {
+      await storage.deleteState(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete state" });
+    }
+  });
+
+  // Counties routes
   app.get("/api/counties", async (req, res) => {
     try {
       const counties = await storage.getAllCounties();
       res.json(counties);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch counties" });
+    }
+  });
+
+  app.get("/api/states/:stateId/counties", async (req, res) => {
+    try {
+      const counties = await storage.getCountiesByState(req.params.stateId);
+      res.json(counties);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch counties" });
+    }
+  });
+
+  app.post("/api/counties", async (req, res) => {
+    try {
+      const { name, swagitBaseUrl, stateId } = req.body;
+      if (!name || !swagitBaseUrl) {
+        return res.status(400).json({ error: "Name and swagitBaseUrl required" });
+      }
+      const county = await storage.createCounty({ name, swagitBaseUrl, stateId });
+      res.json(county);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create county" });
+    }
+  });
+
+  app.put("/api/counties/:id", async (req, res) => {
+    try {
+      const { name, swagitBaseUrl, stateId } = req.body;
+      const county = await storage.updateCounty(req.params.id, { name, swagitBaseUrl, stateId });
+      if (!county) {
+        return res.status(404).json({ error: "County not found" });
+      }
+      res.json(county);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update county" });
+    }
+  });
+
+  app.delete("/api/counties/:id", async (req, res) => {
+    try {
+      await storage.deleteCounty(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete county" });
     }
   });
 
@@ -37,6 +139,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(allMeetingTypes);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch meeting types" });
+    }
+  });
+
+  app.post("/api/meeting-types", async (req, res) => {
+    try {
+      const { name, countyId, swagitViewId, titleFilter } = req.body;
+      if (!name || !countyId || !swagitViewId) {
+        return res.status(400).json({ error: "Name, countyId, and swagitViewId required" });
+      }
+      const meetingType = await storage.createMeetingType({ name, countyId, swagitViewId, titleFilter });
+      res.json(meetingType);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create meeting type" });
+    }
+  });
+
+  app.put("/api/meeting-types/:id", async (req, res) => {
+    try {
+      const { name, countyId, swagitViewId, titleFilter } = req.body;
+      const meetingType = await storage.updateMeetingType(req.params.id, { name, countyId, swagitViewId, titleFilter });
+      if (!meetingType) {
+        return res.status(404).json({ error: "Meeting type not found" });
+      }
+      res.json(meetingType);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update meeting type" });
+    }
+  });
+
+  app.delete("/api/meeting-types/:id", async (req, res) => {
+    try {
+      await storage.deleteMeetingType(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete meeting type" });
     }
   });
 
