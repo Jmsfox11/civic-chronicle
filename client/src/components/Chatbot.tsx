@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Bot, User } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Send, Bot, User, Filter } from "lucide-react";
 
 interface Message {
   id: string;
@@ -13,18 +14,78 @@ interface Message {
   meetingReference?: string;
 }
 
+interface State {
+  id: string;
+  name: string;
+}
+
+interface County {
+  id: string;
+  name: string;
+  stateId: string | null;
+}
+
+interface MeetingType {
+  id: string;
+  name: string;
+  countyId: string;
+}
+
 interface ChatbotProps {
   messages: Message[];
   onSendMessage: (message: string) => void;
   suggestedQuestions: string[];
+  states: State[];
+  counties: County[];
+  meetingTypes: MeetingType[];
+  selectedStateId: string;
+  selectedCountyId: string;
+  selectedMeetingTypeId: string;
+  onStateChange: (id: string) => void;
+  onCountyChange: (id: string) => void;
+  onMeetingTypeChange: (id: string) => void;
 }
 
 export function Chatbot({
   messages,
   onSendMessage,
   suggestedQuestions,
+  states,
+  counties,
+  meetingTypes,
+  selectedStateId,
+  selectedCountyId,
+  selectedMeetingTypeId,
+  onStateChange,
+  onCountyChange,
+  onMeetingTypeChange,
 }: ChatbotProps) {
   const [input, setInput] = useState("");
+
+  const filteredCounties = useMemo(() => {
+    if (!selectedStateId) return counties;
+    return counties.filter(c => c.stateId === selectedStateId);
+  }, [counties, selectedStateId]);
+
+  const filteredMeetingTypes = useMemo(() => {
+    if (!selectedCountyId) return meetingTypes;
+    return meetingTypes.filter(mt => mt.countyId === selectedCountyId);
+  }, [meetingTypes, selectedCountyId]);
+
+  const handleStateChange = (value: string) => {
+    onStateChange(value === "all" ? "" : value);
+    onCountyChange("");
+    onMeetingTypeChange("");
+  };
+
+  const handleCountyChange = (value: string) => {
+    onCountyChange(value === "all" ? "" : value);
+    onMeetingTypeChange("");
+  };
+
+  const handleMeetingTypeChange = (value: string) => {
+    onMeetingTypeChange(value === "all" ? "" : value);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +100,61 @@ export function Chatbot({
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)]">
+    <div className="flex flex-col h-[calc(100vh-12rem)] gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Filter className="h-4 w-4" />
+            Filter Scope
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Select value={selectedStateId || "all"} onValueChange={handleStateChange}>
+              <SelectTrigger data-testid="select-chat-state">
+                <SelectValue placeholder="All States" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All States</SelectItem>
+                {states.map(state => (
+                  <SelectItem key={state.id} value={state.id}>{state.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select 
+              value={selectedCountyId || "all"} 
+              onValueChange={handleCountyChange}
+              disabled={!selectedStateId}
+            >
+              <SelectTrigger data-testid="select-chat-county">
+                <SelectValue placeholder="All Counties" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Counties</SelectItem>
+                {filteredCounties.map(county => (
+                  <SelectItem key={county.id} value={county.id}>{county.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select 
+              value={selectedMeetingTypeId || "all"} 
+              onValueChange={handleMeetingTypeChange}
+              disabled={!selectedCountyId}
+            >
+              <SelectTrigger data-testid="select-chat-meeting-type">
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {filteredMeetingTypes.map(type => (
+                  <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card className="flex-1 flex flex-col">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

@@ -24,6 +24,14 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
   const [activeTab, setActiveTab] = useState("meetings");
   const [currentKeyword, setCurrentKeyword] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  
+  const [searchStateFilter, setSearchStateFilter] = useState<string>("");
+  const [searchCountyFilter, setSearchCountyFilter] = useState<string>("");
+  const [searchMeetingTypeFilter, setSearchMeetingTypeFilter] = useState<string>("");
+  
+  const [chatStateFilter, setChatStateFilter] = useState<string>("");
+  const [chatCountyFilter, setChatCountyFilter] = useState<string>("");
+  const [chatMeetingTypeFilter, setChatMeetingTypeFilter] = useState<string>("");
 
   // Clear selected meeting when meeting type filter changes
   useEffect(() => {
@@ -36,8 +44,33 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
       : ["/api/meetings"],
   });
 
+  const { data: states = [] } = useQuery<any[]>({
+    queryKey: ["/api/states"],
+  });
+
+  const { data: allCounties = [] } = useQuery<any[]>({
+    queryKey: ["/api/counties"],
+  });
+
+  const { data: allMeetingTypes = [] } = useQuery<any[]>({
+    queryKey: ["/api/meeting-types"],
+  });
+
+  const topKeywordsUrl = () => {
+    const params = new URLSearchParams();
+    if (searchStateFilter) params.append("stateId", searchStateFilter);
+    if (searchCountyFilter) params.append("countyId", searchCountyFilter);
+    if (searchMeetingTypeFilter) params.append("meetingTypeId", searchMeetingTypeFilter);
+    const queryString = params.toString();
+    return `/api/keywords/top${queryString ? `?${queryString}` : ''}`;
+  };
+
   const { data: topKeywords = [] } = useQuery<any[]>({
-    queryKey: ["/api/keywords/top"],
+    queryKey: ["/api/keywords/top", searchStateFilter, searchCountyFilter, searchMeetingTypeFilter],
+    queryFn: async () => {
+      const res = await fetch(topKeywordsUrl());
+      return res.json();
+    },
   });
 
   const { data: chatMessages = [] } = useQuery<any[]>({
@@ -74,8 +107,8 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: async (content: string) => {
-      const res = await apiRequest("POST", "/api/chat/messages", { content });
+    mutationFn: async (body: any) => {
+      const res = await apiRequest("POST", "/api/chat/messages", body);
       return res.json();
     },
     onSuccess: () => {
@@ -92,7 +125,11 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
 
   const searchKeywordMutation = useMutation({
     mutationFn: async (keyword: string) => {
-      const res = await apiRequest("POST", "/api/keywords/search", { keyword });
+      const body: any = { keyword };
+      if (searchStateFilter) body.stateId = searchStateFilter;
+      if (searchCountyFilter) body.countyId = searchCountyFilter;
+      if (searchMeetingTypeFilter) body.meetingTypeId = searchMeetingTypeFilter;
+      const res = await apiRequest("POST", "/api/keywords/search", body);
       return res.json();
     },
     onSuccess: (data: any) => {
@@ -108,7 +145,11 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
   };
 
   const handleSendMessage = async (content: string) => {
-    await sendMessageMutation.mutateAsync(content);
+    const body: any = { content };
+    if (chatStateFilter) body.stateId = chatStateFilter;
+    if (chatCountyFilter) body.countyId = chatCountyFilter;
+    if (chatMeetingTypeFilter) body.meetingTypeId = chatMeetingTypeFilter;
+    await sendMessageMutation.mutateAsync(body);
   };
 
   const handleMeetingClickFromSearch = (meetingId: string) => {
@@ -249,6 +290,15 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
               searchResults={searchResults}
               currentKeyword={currentKeyword}
               onMeetingClick={handleMeetingClickFromSearch}
+              states={states}
+              counties={allCounties}
+              meetingTypes={allMeetingTypes}
+              selectedStateId={searchStateFilter}
+              selectedCountyId={searchCountyFilter}
+              selectedMeetingTypeId={searchMeetingTypeFilter}
+              onStateChange={setSearchStateFilter}
+              onCountyChange={setSearchCountyFilter}
+              onMeetingTypeChange={setSearchMeetingTypeFilter}
             />
           </TabsContent>
 
@@ -257,6 +307,15 @@ export default function Home({ selectedMeetingTypeId }: HomeProps) {
               messages={chatMessagesFormatted}
               onSendMessage={handleSendMessage}
               suggestedQuestions={suggestedQuestions}
+              states={states}
+              counties={allCounties}
+              meetingTypes={allMeetingTypes}
+              selectedStateId={chatStateFilter}
+              selectedCountyId={chatCountyFilter}
+              selectedMeetingTypeId={chatMeetingTypeFilter}
+              onStateChange={setChatStateFilter}
+              onCountyChange={setChatCountyFilter}
+              onMeetingTypeChange={setChatMeetingTypeFilter}
             />
           </TabsContent>
         </div>

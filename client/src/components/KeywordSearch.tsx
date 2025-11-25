@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search, Filter } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -27,12 +28,38 @@ interface TopKeyword {
   totalCount: number;
 }
 
+interface State {
+  id: string;
+  name: string;
+}
+
+interface County {
+  id: string;
+  name: string;
+  stateId: string | null;
+}
+
+interface MeetingType {
+  id: string;
+  name: string;
+  countyId: string;
+}
+
 interface KeywordSearchProps {
   topKeywords: TopKeyword[];
   onSearch: (keyword: string) => void;
   searchResults: KeywordFrequency[];
   currentKeyword: string;
   onMeetingClick?: (meetingId: string) => void;
+  states: State[];
+  counties: County[];
+  meetingTypes: MeetingType[];
+  selectedStateId: string;
+  selectedCountyId: string;
+  selectedMeetingTypeId: string;
+  onStateChange: (id: string) => void;
+  onCountyChange: (id: string) => void;
+  onMeetingTypeChange: (id: string) => void;
 }
 
 export function KeywordSearch({
@@ -41,8 +68,42 @@ export function KeywordSearch({
   searchResults,
   currentKeyword,
   onMeetingClick,
+  states,
+  counties,
+  meetingTypes,
+  selectedStateId,
+  selectedCountyId,
+  selectedMeetingTypeId,
+  onStateChange,
+  onCountyChange,
+  onMeetingTypeChange,
 }: KeywordSearchProps) {
   const [searchTerm, setSearchTerm] = useState("");
+
+  const filteredCounties = useMemo(() => {
+    if (!selectedStateId) return counties;
+    return counties.filter(c => c.stateId === selectedStateId);
+  }, [counties, selectedStateId]);
+
+  const filteredMeetingTypes = useMemo(() => {
+    if (!selectedCountyId) return meetingTypes;
+    return meetingTypes.filter(mt => mt.countyId === selectedCountyId);
+  }, [meetingTypes, selectedCountyId]);
+
+  const handleStateChange = (value: string) => {
+    onStateChange(value === "all" ? "" : value);
+    onCountyChange("");
+    onMeetingTypeChange("");
+  };
+
+  const handleCountyChange = (value: string) => {
+    onCountyChange(value === "all" ? "" : value);
+    onMeetingTypeChange("");
+  };
+
+  const handleMeetingTypeChange = (value: string) => {
+    onMeetingTypeChange(value === "all" ? "" : value);
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +114,69 @@ export function KeywordSearch({
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Filter Scope
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">State</label>
+              <Select value={selectedStateId || "all"} onValueChange={handleStateChange}>
+                <SelectTrigger data-testid="select-search-state">
+                  <SelectValue placeholder="All States" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All States</SelectItem>
+                  {states.map(state => (
+                    <SelectItem key={state.id} value={state.id}>{state.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">County</label>
+              <Select 
+                value={selectedCountyId || "all"} 
+                onValueChange={handleCountyChange}
+                disabled={!selectedStateId}
+              >
+                <SelectTrigger data-testid="select-search-county">
+                  <SelectValue placeholder="All Counties" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Counties</SelectItem>
+                  {filteredCounties.map(county => (
+                    <SelectItem key={county.id} value={county.id}>{county.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Meeting Type</label>
+              <Select 
+                value={selectedMeetingTypeId || "all"} 
+                onValueChange={handleMeetingTypeChange}
+                disabled={!selectedCountyId}
+              >
+                <SelectTrigger data-testid="select-search-meeting-type">
+                  <SelectValue placeholder="All Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  {filteredMeetingTypes.map(type => (
+                    <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Search Keywords</CardTitle>
