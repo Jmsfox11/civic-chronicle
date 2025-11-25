@@ -10,7 +10,28 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
-### November 18, 2025 (Latest)
+### November 25, 2025 (Latest)
+- ✅ **Implemented hierarchical State → County → Meeting Types structure**
+  - Added `states` table with name and abbreviation columns
+  - Linked counties to states via `stateId` foreign key (nullable for migration)
+  - Full CRUD operations for states, counties, and meeting types in storage layer and API routes
+  - Updated sidebar to display collapsible hierarchy: State → County → Meeting Types
+  - States and counties expand/collapse independently with chevron indicators
+  - Migrated existing data: Created "Virginia" state and linked Warren County and WCPS
+- ✅ **Created comprehensive Admin page** with tabbed interface
+  - States tab: Add/edit/delete states with name and abbreviation
+  - Counties tab: Add/edit/delete counties with state selection and Swagit URL
+  - Meeting Types tab: Add/edit/delete meeting types with county selection, view ID, and title filter
+  - All forms include validation and real-time feedback via toast notifications
+  - Table views show all entities with inline edit and delete actions
+  - Accessible via "Admin" button in header (Settings icon)
+- ✅ **Enhanced data flow and error handling**
+  - App.tsx constructs hierarchical state tree from flat API responses
+  - Defensive checks ensure arrays are never undefined during data fetching
+  - Empty state message in sidebar when no states are configured
+  - Loading states properly handled to prevent React hook errors
+
+### November 18, 2025
 - ✅ **Updated section header parsing** to support all meeting type formats
   - Regex now matches School Board `[2.B. text]`, Supervisors `[B. text]`, and Planning Commission `[III. text]` formats
   - Meetings now properly segmented for detailed section-level analysis across all county types

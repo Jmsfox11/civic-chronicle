@@ -82,15 +82,15 @@ function AppContent() {
   console.log("Total meetings fetched:", meetings.length);
   console.log("Meeting counts by type:", meetingCountByType);
 
-  const statesWithCounties = states.map((state) => ({
+  const statesWithCounties = (states || []).map((state) => ({
     id: state.id,
     name: state.name,
-    counties: counties
+    counties: (counties || [])
       .filter((county) => county.stateId === state.id)
       .map((county) => ({
         id: county.id,
         name: county.name,
-        meetingTypes: allMeetingTypes
+        meetingTypes: (allMeetingTypes || [])
           .filter((mt) => mt.countyId === county.id)
           .map((mt) => ({
             id: mt.id,

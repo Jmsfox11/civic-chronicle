@@ -54,6 +54,18 @@ export function AppSidebar({
     setOpenCounties(prev => ({ ...prev, [countyId]: !prev[countyId] }));
   };
 
+  if (!states || states.length === 0) {
+    return (
+      <Sidebar>
+        <SidebarContent>
+          <div className="p-4 text-sm text-muted-foreground">
+            No states configured yet. Use the Admin page to add states.
+          </div>
+        </SidebarContent>
+      </Sidebar>
+    );
+  }
+
   return (
     <Sidebar>
       <SidebarContent>
