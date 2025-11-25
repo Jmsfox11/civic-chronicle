@@ -3,8 +3,15 @@ import { pgTable, text, varchar, timestamp, jsonb, integer } from "drizzle-orm/p
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const states = pgTable("states", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  abbreviation: text("abbreviation").notNull(),
+});
+
 export const counties = pgTable("counties", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stateId: varchar("state_id"),
   name: text("name").notNull(),
   swagitBaseUrl: text("swagit_base_url").notNull(),
 });
@@ -51,12 +58,15 @@ export const transcriptChunks = pgTable("transcript_chunks", {
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
 });
 
+export const insertStateSchema = createInsertSchema(states).omit({ id: true });
 export const insertCountySchema = createInsertSchema(counties).omit({ id: true });
 export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true });
 export const insertMeetingSchema = createInsertSchema(meetings).omit({ id: true });
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
 export const insertTranscriptChunkSchema = createInsertSchema(transcriptChunks).omit({ id: true, createdAt: true });
 
+export type InsertState = z.infer<typeof insertStateSchema>;
+export type State = typeof states.$inferSelect;
 export type InsertCounty = z.infer<typeof insertCountySchema>;
 export type County = typeof counties.$inferSelect;
 export type InsertMeetingType = z.infer<typeof insertMeetingTypeSchema>;
