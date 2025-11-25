@@ -91,11 +91,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/counties", async (req, res) => {
     try {
-      const { name, swagitBaseUrl, stateId } = req.body;
-      if (!name || !swagitBaseUrl) {
-        return res.status(400).json({ error: "Name and swagitBaseUrl required" });
+      const { name, stateId } = req.body;
+      if (!name) {
+        return res.status(400).json({ error: "Name required" });
       }
-      const county = await storage.createCounty({ name, swagitBaseUrl, stateId });
+      const county = await storage.createCounty({ name, stateId });
       res.json(county);
     } catch (error) {
       res.status(500).json({ error: "Failed to create county" });
@@ -104,8 +104,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/counties/:id", async (req, res) => {
     try {
-      const { name, swagitBaseUrl, stateId } = req.body;
-      const county = await storage.updateCounty(req.params.id, { name, swagitBaseUrl, stateId });
+      const { name, stateId } = req.body;
+      const county = await storage.updateCounty(req.params.id, { name, stateId });
       if (!county) {
         return res.status(404).json({ error: "County not found" });
       }
@@ -144,11 +144,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/meeting-types", async (req, res) => {
     try {
-      const { name, countyId, swagitViewId, titleFilter } = req.body;
-      if (!name || !countyId || !swagitViewId) {
-        return res.status(400).json({ error: "Name, countyId, and swagitViewId required" });
+      const { name, countyId, swagitBaseUrl, swagitViewId, titleFilter } = req.body;
+      if (!name || !countyId || !swagitBaseUrl || !swagitViewId) {
+        return res.status(400).json({ error: "Name, countyId, swagitBaseUrl, and swagitViewId required" });
       }
-      const meetingType = await storage.createMeetingType({ name, countyId, swagitViewId, titleFilter });
+      const meetingType = await storage.createMeetingType({ name, countyId, swagitBaseUrl, swagitViewId, titleFilter });
       res.json(meetingType);
     } catch (error) {
       res.status(500).json({ error: "Failed to create meeting type" });
@@ -157,8 +157,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/meeting-types/:id", async (req, res) => {
     try {
-      const { name, countyId, swagitViewId, titleFilter } = req.body;
-      const meetingType = await storage.updateMeetingType(req.params.id, { name, countyId, swagitViewId, titleFilter });
+      const { name, countyId, swagitBaseUrl, swagitViewId, titleFilter } = req.body;
+      const meetingType = await storage.updateMeetingType(req.params.id, { name, countyId, swagitBaseUrl, swagitViewId, titleFilter });
       if (!meetingType) {
         return res.status(404).json({ error: "Meeting type not found" });
       }
@@ -383,14 +383,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const meetingType of meetingTypesToSync) {
         const county = await storage.getCounty(meetingType.countyId);
-        if (!county) {
-          console.log(`County not found for meeting type ${meetingType.id}`);
+        if (!county || !meetingType.swagitBaseUrl) {
+          console.log(`County or swagitBaseUrl not found for meeting type ${meetingType.id}`);
           continue;
         }
           console.log(`Fetching meetings for ${county.name} - ${meetingType.name}`);
           
           const scrapedMeetings = await scraper.fetchMeetingList(
-            county.swagitBaseUrl,
+            meetingType.swagitBaseUrl,
             meetingType.swagitViewId,
             12,
             meetingType.titleFilter || undefined
@@ -464,16 +464,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/init", async (req, res) => {
     try {
       console.log("Init called with body:", req.body);
-      const { countyName, swagitBaseUrl, meetingTypes } = req.body;
+      const { countyName, stateId, meetingTypes } = req.body;
 
-      if (!countyName || !swagitBaseUrl || !meetingTypes || !Array.isArray(meetingTypes)) {
+      if (!countyName || !meetingTypes || !Array.isArray(meetingTypes)) {
         return res.status(400).json({ error: "Invalid initialization data" });
       }
 
       console.log("Creating county:", countyName);
       const county = await storage.createCounty({
         name: countyName,
-        swagitBaseUrl,
+        stateId,
       });
 
       for (const mt of meetingTypes) {
@@ -481,7 +481,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createMeetingType({
           countyId: county.id,
           name: mt.name,
+          swagitBaseUrl: mt.swagitBaseUrl,
           swagitViewId: mt.swagitViewId,
+          titleFilter: mt.titleFilter,
         });
       }
 

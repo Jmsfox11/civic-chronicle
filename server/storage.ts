@@ -143,6 +143,7 @@ export class MemStorage implements IStorage {
     const meetingType: MeetingType = { 
       ...insertMeetingType, 
       id,
+      swagitBaseUrl: insertMeetingType.swagitBaseUrl ?? null,
       titleFilter: insertMeetingType.titleFilter ?? null
     };
     this.meetingTypes.set(id, meetingType);
