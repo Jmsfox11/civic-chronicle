@@ -398,6 +398,7 @@ ${meetingContext.slice(0, 10000)}`;
 
   extractKeywords(text: string): KeywordData[] {
     const commonWords = new Set([
+      // Articles, conjunctions, prepositions
       'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
       'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'be', 'been',
       'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'should',
@@ -405,22 +406,79 @@ ${meetingContext.slice(0, 10000)}`;
       'i', 'you', 'he', 'she', 'it', 'we', 'they', 'what', 'which', 'who',
       'when', 'where', 'why', 'how', 'all', 'each', 'every', 'both', 'few',
       'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only',
-      'own', 'same', 'so', 'than', 'too', 'very', 'just', 'about'
+      'own', 'same', 'so', 'than', 'too', 'very', 'just', 'about',
+      // Conversational filler words
+      'okay', 'yeah', 'like', 'think', 'know', 'then', 'well', 'going',
+      'really', 'want', 'said', 'also', 'make', 'get', 'got', 'now',
+      'see', 'look', 'come', 'came', 'take', 'took', 'give', 'gave',
+      'tell', 'told', 'ask', 'asked', 'mean', 'right', 'thing', 'things',
+      'kind', 'here', 'there', 'back', 'after', 'use', 'used', 'way',
+      'even', 'need', 'needs', 'actually', 'basically', 'literally',
+      // Meeting-specific common words that aren't descriptive
+      'meeting', 'agenda', 'item', 'motion', 'second', 'vote', 'thank', 'thanks'
     ]);
 
+    // Extract single words
     const words = text
       .toLowerCase()
       .replace(/[^\w\s]/g, ' ')
       .split(/\s+/)
       .filter(word => word.length > 3 && !commonWords.has(word));
 
+    // Extract 2-3 word phrases
+    const sentences = text.toLowerCase().match(/[^.!?]+/g) || [];
+    const phrases: string[] = [];
+    
+    sentences.forEach(sentence => {
+      const sentenceWords = sentence
+        .replace(/[^\w\s]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length > 0);
+      
+      // Extract 2-word phrases
+      for (let i = 0; i < sentenceWords.length - 1; i++) {
+        const phrase = `${sentenceWords[i]} ${sentenceWords[i + 1]}`;
+        if (!commonWords.has(sentenceWords[i]) || !commonWords.has(sentenceWords[i + 1])) {
+          phrases.push(phrase);
+        }
+      }
+      
+      // Extract 3-word phrases
+      for (let i = 0; i < sentenceWords.length - 2; i++) {
+        const phrase = `${sentenceWords[i]} ${sentenceWords[i + 1]} ${sentenceWords[i + 2]}`;
+        if (!commonWords.has(sentenceWords[i]) && !commonWords.has(sentenceWords[i + 2])) {
+          phrases.push(phrase);
+        }
+      }
+    });
+
+    // Count single words
     const wordCount = new Map<string, number>();
     words.forEach(word => {
       wordCount.set(word, (wordCount.get(word) || 0) + 1);
     });
 
-    return Array.from(wordCount.entries())
+    // Count phrases
+    const phraseCount = new Map<string, number>();
+    phrases.forEach(phrase => {
+      phraseCount.set(phrase, (phraseCount.get(phrase) || 0) + 1);
+    });
+
+    // Get top single words and phrases
+    const topWords = Array.from(wordCount.entries())
+      .filter(([_, count]) => count >= 3) // Only words that appear 3+ times
       .map(([keyword, count]) => ({ keyword, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const topPhrases = Array.from(phraseCount.entries())
+      .filter(([_, count]) => count >= 2) // Only phrases that appear 2+ times
+      .map(([keyword, count]) => ({ keyword, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    // Combine and return top 15
+    return [...topPhrases, ...topWords]
       .sort((a, b) => b.count - a.count)
       .slice(0, 15);
   }
