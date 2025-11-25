@@ -360,7 +360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       console.log("Syncing meetings from Swagit...");
       
-      let meetingTypesToSync: Array<{ id: string; name: string; swagitViewId: string; titleFilter: string | null; countyId: string }> = [];
+      let meetingTypesToSync: Array<{ id: string; name: string; swagitBaseUrl: string | null; swagitViewId: string; titleFilter: string | null; countyId: string }> = [];
       
       if (meetingTypeId) {
         const meetingType = await storage.getMeetingType(meetingTypeId);

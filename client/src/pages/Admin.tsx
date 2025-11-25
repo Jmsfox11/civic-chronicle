@@ -23,13 +23,13 @@ export default function Admin() {
 
   // County management
   const [countyName, setCountyName] = useState("");
-  const [countySwagit, setCountySwagit] = useState("");
   const [countyStateId, setCountyStateId] = useState("");
   const [editingCountyId, setEditingCountyId] = useState<string | null>(null);
 
   // Meeting Type management
   const [mtName, setMtName] = useState("");
   const [mtCountyId, setMtCountyId] = useState("");
+  const [mtSwagitUrl, setMtSwagitUrl] = useState("");
   const [mtSwagitViewId, setMtSwagitViewId] = useState("");
   const [mtTitleFilter, setMtTitleFilter] = useState("");
   const [editingMtId, setEditingMtId] = useState<string | null>(null);
@@ -106,7 +106,6 @@ export default function Admin() {
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/counties", {
         name: countyName,
-        swagitBaseUrl: countySwagit,
         stateId: countyStateId,
       });
       return res.json();
@@ -114,7 +113,6 @@ export default function Admin() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/counties"] });
       setCountyName("");
-      setCountySwagit("");
       setCountyStateId("");
       toast({ title: "Success", description: "County created" });
     },
@@ -127,7 +125,6 @@ export default function Admin() {
     mutationFn: async (id: string) => {
       const res = await apiRequest("PUT", `/api/counties/${id}`, {
         name: countyName,
-        swagitBaseUrl: countySwagit,
         stateId: countyStateId,
       });
       return res.json();
@@ -135,7 +132,6 @@ export default function Admin() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/counties"] });
       setCountyName("");
-      setCountySwagit("");
       setCountyStateId("");
       setEditingCountyId(null);
       toast({ title: "Success", description: "County updated" });
@@ -165,6 +161,7 @@ export default function Admin() {
       const res = await apiRequest("POST", "/api/meeting-types", {
         name: mtName,
         countyId: mtCountyId,
+        swagitBaseUrl: mtSwagitUrl,
         swagitViewId: parseInt(mtSwagitViewId),
         titleFilter: mtTitleFilter || null,
       });
@@ -174,6 +171,7 @@ export default function Admin() {
       queryClient.invalidateQueries({ queryKey: ["/api/meeting-types"] });
       setMtName("");
       setMtCountyId("");
+      setMtSwagitUrl("");
       setMtSwagitViewId("");
       setMtTitleFilter("");
       toast({ title: "Success", description: "Meeting type created" });
@@ -188,6 +186,7 @@ export default function Admin() {
       const res = await apiRequest("PUT", `/api/meeting-types/${id}`, {
         name: mtName,
         countyId: mtCountyId,
+        swagitBaseUrl: mtSwagitUrl,
         swagitViewId: parseInt(mtSwagitViewId),
         titleFilter: mtTitleFilter || null,
       });
@@ -197,6 +196,7 @@ export default function Admin() {
       queryClient.invalidateQueries({ queryKey: ["/api/meeting-types"] });
       setMtName("");
       setMtCountyId("");
+      setMtSwagitUrl("");
       setMtSwagitViewId("");
       setMtTitleFilter("");
       setEditingMtId(null);
@@ -248,7 +248,6 @@ export default function Admin() {
 
   const handleEditCounty = (county: County) => {
     setCountyName(county.name);
-    setCountySwagit(county.swagitBaseUrl);
     setCountyStateId(county.stateId || "");
     setEditingCountyId(county.id);
   };
@@ -265,6 +264,7 @@ export default function Admin() {
   const handleEditMeetingType = (mt: MeetingType) => {
     setMtName(mt.name);
     setMtCountyId(mt.countyId);
+    setMtSwagitUrl(mt.swagitBaseUrl || "");
     setMtSwagitViewId(mt.swagitViewId.toString());
     setMtTitleFilter(mt.titleFilter || "");
     setEditingMtId(mt.id);
@@ -433,17 +433,6 @@ export default function Admin() {
                       data-testid="input-county-name"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="county-swagit">Swagit Base URL</Label>
-                    <Input
-                      id="county-swagit"
-                      value={countySwagit}
-                      onChange={(e) => setCountySwagit(e.target.value)}
-                      placeholder="https://warrencountyva.swagit.com"
-                      required
-                      data-testid="input-county-swagit"
-                    />
-                  </div>
                   <div className="flex gap-2">
                     <Button type="submit" data-testid="button-submit-county">
                       <Plus className="h-4 w-4 mr-2" />
@@ -456,7 +445,6 @@ export default function Admin() {
                         onClick={() => {
                           setEditingCountyId(null);
                           setCountyName("");
-                          setCountySwagit("");
                           setCountyStateId("");
                         }}
                         data-testid="button-cancel-county"
@@ -480,7 +468,6 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>State</TableHead>
-                      <TableHead>Swagit URL</TableHead>
                       <TableHead className="w-[100px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -491,7 +478,6 @@ export default function Admin() {
                         <TableRow key={county.id}>
                           <TableCell>{county.name}</TableCell>
                           <TableCell>{state?.name || "—"}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{county.swagitBaseUrl}</TableCell>
                           <TableCell>
                             <div className="flex gap-2">
                               <Button
@@ -556,6 +542,17 @@ export default function Admin() {
                     />
                   </div>
                   <div className="space-y-2">
+                    <Label htmlFor="mt-swagit-url">Swagit Base URL</Label>
+                    <Input
+                      id="mt-swagit-url"
+                      value={mtSwagitUrl}
+                      onChange={(e) => setMtSwagitUrl(e.target.value)}
+                      placeholder="https://warrencountyva.new.swagit.com"
+                      required
+                      data-testid="input-mt-swagit-url"
+                    />
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="mt-view-id">Swagit View ID</Label>
                     <Input
                       id="mt-view-id"
@@ -593,6 +590,7 @@ export default function Admin() {
                           setEditingMtId(null);
                           setMtName("");
                           setMtCountyId("");
+                          setMtSwagitUrl("");
                           setMtSwagitViewId("");
                           setMtTitleFilter("");
                         }}
@@ -617,6 +615,7 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>County</TableHead>
+                      <TableHead>Swagit URL</TableHead>
                       <TableHead>View ID</TableHead>
                       <TableHead>Title Filter</TableHead>
                       <TableHead className="w-[100px]">Actions</TableHead>
@@ -629,6 +628,7 @@ export default function Admin() {
                         <TableRow key={mt.id}>
                           <TableCell>{mt.name}</TableCell>
                           <TableCell>{county?.name || "—"}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{mt.swagitBaseUrl || "—"}</TableCell>
                           <TableCell>{mt.swagitViewId}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">{mt.titleFilter || "—"}</TableCell>
                           <TableCell>
