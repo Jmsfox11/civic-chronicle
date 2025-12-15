@@ -19,8 +19,10 @@ export const meetingTypes = pgTable("meeting_types", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   countyId: varchar("county_id").notNull(),
   name: text("name").notNull(),
-  swagitBaseUrl: text("swagit_base_url").notNull(),
-  swagitViewId: text("swagit_view_id").notNull(),
+  sourceType: text("source_type").notNull().default("swagit"),
+  swagitBaseUrl: text("swagit_base_url"),
+  swagitViewId: text("swagit_view_id"),
+  youtubePlaylistUrl: text("youtube_playlist_url"),
   titleFilter: text("title_filter"),
 });
 
@@ -29,8 +31,11 @@ export const meetings = pgTable("meetings", {
   meetingTypeId: varchar("meeting_type_id").notNull(),
   title: text("title").notNull(),
   date: timestamp("date").notNull(),
-  swagitVideoId: text("swagit_video_id").notNull(),
-  transcriptUrl: text("transcript_url").notNull(),
+  sourceType: text("source_type").notNull().default("swagit"),
+  videoId: text("video_id").notNull(),
+  videoUrl: text("video_url"),
+  swagitVideoId: text("swagit_video_id"),
+  transcriptUrl: text("transcript_url"),
   transcript: text("transcript"),
   summary: text("summary"),
   motions: jsonb("motions"),
@@ -60,28 +65,62 @@ export const transcriptChunks = pgTable("transcript_chunks", {
 
 export const insertStateSchema = createInsertSchema(states).omit({ id: true });
 export const insertCountySchema = createInsertSchema(counties).omit({ id: true });
+
+export const sourceTypeEnum = z.enum(["swagit", "youtube"]);
+
 const swagitBaseUrlValidation = z.string().trim().min(1, "Swagit Base URL is required").url("Must be a valid URL");
 const swagitViewIdValidation = z.string().trim().min(1, "Swagit View ID is required");
+const youtubePlaylistUrlValidation = z.string().trim().min(1, "YouTube Playlist URL is required").url("Must be a valid URL");
 
 export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true }).extend({
-  swagitBaseUrl: swagitBaseUrlValidation,
-  swagitViewId: swagitViewIdValidation,
-  titleFilter: z.string().nullable().optional(),
-});
-export const updateMeetingTypeSchema = z.object({
-  name: z.string().trim().min(1, "Name cannot be empty").or(z.undefined()),
-  countyId: z.string().trim().min(1, "County ID cannot be empty").or(z.undefined()),
-  swagitBaseUrl: swagitBaseUrlValidation.or(z.undefined()),
-  swagitViewId: swagitViewIdValidation.or(z.undefined()),
+  sourceType: sourceTypeEnum.default("swagit"),
+  swagitBaseUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
+  swagitViewId: z.string().trim().nullable().optional(),
+  youtubePlaylistUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
   titleFilter: z.string().nullable().optional(),
 }).refine(
   (data) => {
-    if (data.swagitBaseUrl !== undefined || data.swagitViewId !== undefined) {
-      return data.swagitBaseUrl !== undefined && data.swagitViewId !== undefined;
+    if (data.sourceType === "swagit") {
+      return data.swagitBaseUrl && data.swagitBaseUrl.length > 0 && 
+             data.swagitViewId && data.swagitViewId.length > 0;
     }
     return true;
   },
-  { message: "Both swagitBaseUrl and swagitViewId must be provided together" }
+  { message: "Swagit Base URL and View ID are required for Swagit sources" }
+).refine(
+  (data) => {
+    if (data.sourceType === "youtube") {
+      return data.youtubePlaylistUrl && data.youtubePlaylistUrl.length > 0;
+    }
+    return true;
+  },
+  { message: "YouTube Playlist URL is required for YouTube sources" }
+);
+
+export const updateMeetingTypeSchema = z.object({
+  name: z.string().trim().min(1, "Name cannot be empty").optional(),
+  countyId: z.string().trim().min(1, "County ID cannot be empty").optional(),
+  sourceType: sourceTypeEnum.optional(),
+  swagitBaseUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
+  swagitViewId: z.string().trim().nullable().optional(),
+  youtubePlaylistUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
+  titleFilter: z.string().nullable().optional(),
+}).refine(
+  (data) => {
+    if (data.sourceType === "swagit") {
+      return data.swagitBaseUrl && data.swagitViewId;
+    }
+    return true;
+  },
+  { message: "Swagit Base URL and View ID are required when switching to Swagit source" }
+).refine(
+  (data) => {
+    if (data.sourceType === "youtube") {
+      return data.youtubePlaylistUrl;
+    }
+    return true;
+  },
+  { message: "YouTube Playlist URL is required when switching to YouTube source" }
 );
 export const insertMeetingSchema = createInsertSchema(meetings).omit({ id: true });
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });

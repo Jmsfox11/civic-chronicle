@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { scraper } from "./scraper";
+import { youtubeService } from "./youtube";
 import { aiService } from "./ai";
 import { embeddingService } from "./embedding";
 import { insertMeetingTypeSchema, updateMeetingTypeSchema } from "@shared/schema";
@@ -433,9 +434,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   async function syncMeetings(meetingTypeId?: string) {
     try {
-      console.log("Syncing meetings from Swagit...");
+      console.log("Syncing meetings...");
       
-      let meetingTypesToSync: Array<{ id: string; name: string; swagitBaseUrl: string | null; swagitViewId: string; titleFilter: string | null; countyId: string }> = [];
+      let meetingTypesToSync: Array<{ id: string; name: string; sourceType: string; swagitBaseUrl: string | null; swagitViewId: string | null; youtubePlaylistUrl: string | null; titleFilter: string | null; countyId: string }> = [];
       
       if (meetingTypeId) {
         const meetingType = await storage.getMeetingType(meetingTypeId);
@@ -458,66 +459,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const meetingType of meetingTypesToSync) {
         const county = await storage.getCounty(meetingType.countyId);
-        if (!county || !meetingType.swagitBaseUrl) {
-          console.log(`County or swagitBaseUrl not found for meeting type ${meetingType.id}`);
+        if (!county) {
+          console.log(`County not found for meeting type ${meetingType.id}`);
           continue;
         }
-          console.log(`Fetching meetings for ${county.name} - ${meetingType.name}`);
-          
-          const scrapedMeetings = await scraper.fetchMeetingList(
-            meetingType.swagitBaseUrl,
-            meetingType.swagitViewId,
-            12,
-            meetingType.titleFilter || undefined
-          );
 
-          const existingMeetings = await storage.getMeetingsByType(meetingType.id);
-          const existingVideoIds = new Set(existingMeetings.map(m => m.swagitVideoId));
+        const sourceType = meetingType.sourceType || "swagit";
+        console.log(`Fetching meetings for ${county.name} - ${meetingType.name} (source: ${sourceType})`);
 
-          for (const scraped of scrapedMeetings) {
-            if (existingVideoIds.has(scraped.swagitVideoId)) {
-              console.log(`Meeting ${scraped.swagitVideoId} already exists, skipping`);
-              continue;
-            }
-
-            console.log(`Processing new meeting: ${scraped.title}`);
-            
-            const transcript = await scraper.fetchTranscript(scraped.transcriptUrl);
-            
-            const analysis = await aiService.analyzeMeetingTranscript(transcript, scraped.title);
-
-            const meeting = await storage.createMeeting({
-              meetingTypeId: meetingType.id,
-              title: scraped.title,
-              date: scraped.date,
-              swagitVideoId: scraped.swagitVideoId,
-              transcriptUrl: scraped.transcriptUrl,
-              transcript,
-              summary: analysis.summary,
-              motions: analysis.motions as any,
-              boardMemberRequests: analysis.boardMemberRequests as any,
-              disagreements: analysis.disagreements as any,
-              citizenComplaints: analysis.citizenComplaints as any,
-              keywords: analysis.keywords as any,
-              sectionSummaries: analysis.sectionSummaries as any,
-              processedAt: new Date(),
-            });
-
-            console.log(`Generating embeddings for meeting: ${scraped.title}`);
-            const chunks = await embeddingService.processTranscript(meeting.id, transcript);
-            
-            const chunkInserts = chunks.map(chunk => ({
-              meetingId: chunk.meetingId,
-              chunkIndex: chunk.chunkIndex,
-              content: chunk.content,
-              embedding: JSON.stringify(chunk.embedding),
-            }));
-
-            await storage.createTranscriptChunks(chunkInserts);
-            console.log(`Stored ${chunks.length} embeddings for meeting: ${scraped.title}`);
-
-            console.log(`Processed meeting: ${scraped.title}`);
-          }
+        if (sourceType === "youtube") {
+          await syncYouTubeMeetings(meetingType, county.name);
+        } else {
+          await syncSwagitMeetings(meetingType, county.name);
+        }
       }
 
       console.log("Sync completed successfully");
@@ -525,6 +479,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error during sync:", error);
       throw error;
     }
+  }
+
+  async function syncSwagitMeetings(meetingType: { id: string; name: string; swagitBaseUrl: string | null; swagitViewId: string | null; titleFilter: string | null }, countyName: string) {
+    if (!meetingType.swagitBaseUrl || !meetingType.swagitViewId) {
+      console.log(`Swagit configuration missing for meeting type ${meetingType.id}`);
+      return;
+    }
+
+    const scrapedMeetings = await scraper.fetchMeetingList(
+      meetingType.swagitBaseUrl,
+      meetingType.swagitViewId,
+      12,
+      meetingType.titleFilter || undefined
+    );
+
+    const existingMeetings = await storage.getMeetingsByType(meetingType.id);
+    const existingVideoIds = new Set(existingMeetings.map(m => m.videoId));
+
+    for (const scraped of scrapedMeetings) {
+      if (existingVideoIds.has(scraped.swagitVideoId)) {
+        console.log(`Meeting ${scraped.swagitVideoId} already exists, skipping`);
+        continue;
+      }
+
+      console.log(`Processing new Swagit meeting: ${scraped.title}`);
+      
+      const transcript = await scraper.fetchTranscript(scraped.transcriptUrl);
+      const analysis = await aiService.analyzeMeetingTranscript(transcript, scraped.title);
+
+      const meeting = await storage.createMeeting({
+        meetingTypeId: meetingType.id,
+        title: scraped.title,
+        date: scraped.date,
+        sourceType: "swagit",
+        videoId: scraped.swagitVideoId,
+        videoUrl: `${meetingType.swagitBaseUrl}/videos/${scraped.swagitVideoId}`,
+        swagitVideoId: scraped.swagitVideoId,
+        transcriptUrl: scraped.transcriptUrl,
+        transcript,
+        summary: analysis.summary,
+        motions: analysis.motions as any,
+        boardMemberRequests: analysis.boardMemberRequests as any,
+        disagreements: analysis.disagreements as any,
+        citizenComplaints: analysis.citizenComplaints as any,
+        keywords: analysis.keywords as any,
+        sectionSummaries: analysis.sectionSummaries as any,
+        processedAt: new Date(),
+      });
+
+      await generateAndStoreEmbeddings(meeting.id, scraped.title, transcript);
+    }
+  }
+
+  async function syncYouTubeMeetings(meetingType: { id: string; name: string; youtubePlaylistUrl: string | null; titleFilter: string | null }, countyName: string) {
+    if (!meetingType.youtubePlaylistUrl) {
+      console.log(`YouTube playlist URL missing for meeting type ${meetingType.id}`);
+      return;
+    }
+
+    const videos = await youtubeService.fetchPlaylistVideos(meetingType.youtubePlaylistUrl, 12);
+    
+    const existingMeetings = await storage.getMeetingsByType(meetingType.id);
+    const existingVideoIds = new Set(existingMeetings.map(m => m.videoId));
+
+    for (const video of videos) {
+      if (existingVideoIds.has(video.videoId)) {
+        console.log(`YouTube video ${video.videoId} already exists, skipping`);
+        continue;
+      }
+
+      if (meetingType.titleFilter && !video.title.toLowerCase().includes(meetingType.titleFilter.toLowerCase())) {
+        console.log(`YouTube video ${video.title} doesn't match filter, skipping`);
+        continue;
+      }
+
+      console.log(`Processing new YouTube video: ${video.title}`);
+      
+      const transcript = await youtubeService.fetchTranscript(video.videoId);
+      
+      if (!transcript || transcript.startsWith("Transcript not available") || transcript.startsWith("Error")) {
+        console.log(`No transcript available for video ${video.videoId}, skipping`);
+        continue;
+      }
+
+      const analysis = await aiService.analyzeMeetingTranscript(transcript, video.title);
+
+      const meeting = await storage.createMeeting({
+        meetingTypeId: meetingType.id,
+        title: video.title,
+        date: video.publishedAt,
+        sourceType: "youtube",
+        videoId: video.videoId,
+        videoUrl: youtubeService.getVideoUrl(video.videoId),
+        transcriptUrl: null,
+        transcript,
+        summary: analysis.summary,
+        motions: analysis.motions as any,
+        boardMemberRequests: analysis.boardMemberRequests as any,
+        disagreements: analysis.disagreements as any,
+        citizenComplaints: analysis.citizenComplaints as any,
+        keywords: analysis.keywords as any,
+        sectionSummaries: analysis.sectionSummaries as any,
+        processedAt: new Date(),
+      });
+
+      await generateAndStoreEmbeddings(meeting.id, video.title, transcript);
+    }
+  }
+
+  async function generateAndStoreEmbeddings(meetingId: string, title: string, transcript: string) {
+    console.log(`Generating embeddings for meeting: ${title}`);
+    const chunks = await embeddingService.processTranscript(meetingId, transcript);
+    
+    const chunkInserts = chunks.map(chunk => ({
+      meetingId: chunk.meetingId,
+      chunkIndex: chunk.chunkIndex,
+      content: chunk.content,
+      embedding: JSON.stringify(chunk.embedding),
+    }));
+
+    await storage.createTranscriptChunks(chunkInserts);
+    console.log(`Stored ${chunks.length} embeddings for meeting: ${title}`);
   }
 
   cron.schedule('0 0 * * 0', async () => {
@@ -556,8 +632,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createMeetingType({
           countyId: county.id,
           name: mt.name,
+          sourceType: mt.sourceType || "swagit",
           swagitBaseUrl: mt.swagitBaseUrl,
           swagitViewId: mt.swagitViewId,
+          youtubePlaylistUrl: mt.youtubePlaylistUrl,
           titleFilter: mt.titleFilter,
         });
       }
