@@ -1,7 +1,7 @@
 # Local Government Meeting Tracker
 
 ## Overview
-The Local Government Meeting Tracker is a web application designed to track, analyze, and search local government meeting transcripts from school boards and county supervisors. It automates the scraping of meeting data from Swagit video platforms, processes transcripts using AI to extract structured information (summaries, motions, disagreements, citizen complaints, keywords), and provides an interactive interface for browsing meetings, searching keywords, and querying meeting content via an AI chatbot. The project aims to provide comprehensive insights into local government proceedings, enhancing transparency and accessibility for citizens and stakeholders.
+The Local Government Meeting Tracker is a web application designed to track, analyze, and search local government meeting transcripts from school boards and county supervisors. It automates the scraping of meeting data from **Swagit video platforms** and **YouTube playlists**, processes transcripts using AI to extract structured information (summaries, motions, disagreements, citizen complaints, keywords), and provides an interactive interface for browsing meetings, searching keywords, and querying meeting content via an AI chatbot. The project aims to provide comprehensive insights into local government proceedings, enhancing transparency and accessibility for citizens and stakeholders.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -14,7 +14,7 @@ Preferred communication style: Simple, everyday language.
 - **State Management**: TanStack Query for server state, React hooks for local state, React Hook Form with Zod for form validation.
 - **Data Visualization**: Recharts for keyword frequency and trend analysis.
 - **Hierarchical Navigation**: Sidebar displays `State -> County -> Meeting Type` structure with collapsible elements.
-- **Admin UI**: Tabbed interface for managing states, counties, and meeting types, including Swagit base URL configuration per meeting type.
+- **Admin UI**: Tabbed interface for managing states, counties, and meeting types. Supports configuring video sources (Swagit or YouTube) per meeting type with conditional field rendering.
 
 ### Backend Architecture
 - **Server**: Express.js REST API on Node.js with TypeScript.
@@ -22,6 +22,7 @@ Preferred communication style: Simple, everyday language.
 - **Business Logic**:
     - **Storage Layer**: Abstracts data persistence using Drizzle ORM with PostgreSQL.
     - **Scraper Service**: Integrates with Swagit for meeting metadata and transcript URLs.
+    - **YouTube Service**: Fetches playlist videos and extracts auto-captions transcripts from YouTube.
     - **AI Service**: Uses OpenAI GPT-4o-mini for transcript analysis (summaries, motions, disagreements, complaints, keywords, section summaries, board member requests).
     - **Embedding Service**: Uses OpenAI text-embedding-3-small for semantic search, transcript chunking (~1500 chars with 200 char overlap), and vector embedding generation.
     - **Cron Jobs**: Scheduled tasks for automated meeting synchronization.
@@ -33,8 +34,8 @@ Preferred communication style: Simple, everyday language.
 - **Schema**:
     - `states`: Stores state information.
     - `counties`: Stores county information, linked to states.
-    - `meetingTypes`: Stores meeting categories, linked to counties, with Swagit view IDs and base URLs.
-    - `meetings`: Stores meeting records, transcripts, and AI-generated analysis (summary, motions, disagreements, complaints, keywords, section summaries, board member requests) as JSONB.
+    - `meetingTypes`: Stores meeting categories, linked to counties, with source type (Swagit or YouTube), Swagit view IDs/base URLs, or YouTube playlist URLs.
+    - `meetings`: Stores meeting records, transcripts, and AI-generated analysis (summary, motions, disagreements, complaints, keywords, section summaries, board member requests) as JSONB. Includes source type and video ID/URL fields for both Swagit and YouTube sources.
     - `transcriptChunks`: Stores chunked transcripts with 1536-dimensional vector embeddings as JSON text.
     - `chatMessages`: Stores chatbot conversation history.
 - **Data Relationships**: Hierarchical structure: State → County → Meeting Types → Meetings → Transcript Chunks.
