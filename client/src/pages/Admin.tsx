@@ -29,8 +29,10 @@ export default function Admin() {
   // Meeting Type management
   const [mtName, setMtName] = useState("");
   const [mtCountyId, setMtCountyId] = useState("");
+  const [mtSourceType, setMtSourceType] = useState<"swagit" | "youtube">("swagit");
   const [mtSwagitUrl, setMtSwagitUrl] = useState("");
   const [mtSwagitViewId, setMtSwagitViewId] = useState("");
+  const [mtYoutubePlaylistUrl, setMtYoutubePlaylistUrl] = useState("");
   const [mtTitleFilter, setMtTitleFilter] = useState("");
   const [editingMtId, setEditingMtId] = useState<string | null>(null);
 
@@ -158,22 +160,26 @@ export default function Admin() {
   // Meeting Type mutations
   const createMeetingTypeMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/meeting-types", {
-        name: mtName,
+      const payload: Record<string, unknown> = {
+        name: mtName.trim(),
         countyId: mtCountyId,
-        swagitBaseUrl: mtSwagitUrl,
-        swagitViewId: parseInt(mtSwagitViewId),
-        titleFilter: mtTitleFilter || null,
-      });
+        sourceType: mtSourceType,
+        titleFilter: mtTitleFilter.trim() || null,
+      };
+      
+      if (mtSourceType === "swagit") {
+        payload.swagitBaseUrl = mtSwagitUrl.trim();
+        payload.swagitViewId = mtSwagitViewId.trim();
+      } else {
+        payload.youtubePlaylistUrl = mtYoutubePlaylistUrl.trim();
+      }
+      
+      const res = await apiRequest("POST", "/api/meeting-types", payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meeting-types"] });
-      setMtName("");
-      setMtCountyId("");
-      setMtSwagitUrl("");
-      setMtSwagitViewId("");
-      setMtTitleFilter("");
+      resetMeetingTypeForm();
       toast({ title: "Success", description: "Meeting type created" });
     },
     onError: () => {
@@ -183,22 +189,29 @@ export default function Admin() {
 
   const updateMeetingTypeMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiRequest("PUT", `/api/meeting-types/${id}`, {
-        name: mtName,
+      const payload: Record<string, unknown> = {
+        name: mtName.trim(),
         countyId: mtCountyId,
-        swagitBaseUrl: mtSwagitUrl,
-        swagitViewId: parseInt(mtSwagitViewId),
-        titleFilter: mtTitleFilter || null,
-      });
+        sourceType: mtSourceType,
+        titleFilter: mtTitleFilter.trim() || null,
+      };
+      
+      if (mtSourceType === "swagit") {
+        payload.swagitBaseUrl = mtSwagitUrl.trim();
+        payload.swagitViewId = mtSwagitViewId.trim();
+        payload.youtubePlaylistUrl = null;
+      } else {
+        payload.youtubePlaylistUrl = mtYoutubePlaylistUrl.trim();
+        payload.swagitBaseUrl = null;
+        payload.swagitViewId = null;
+      }
+      
+      const res = await apiRequest("PUT", `/api/meeting-types/${id}`, payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meeting-types"] });
-      setMtName("");
-      setMtCountyId("");
-      setMtSwagitUrl("");
-      setMtSwagitViewId("");
-      setMtTitleFilter("");
+      resetMeetingTypeForm();
       setEditingMtId(null);
       toast({ title: "Success", description: "Meeting type updated" });
     },
@@ -206,6 +219,16 @@ export default function Admin() {
       toast({ variant: "destructive", title: "Error", description: "Failed to update meeting type" });
     },
   });
+  
+  const resetMeetingTypeForm = () => {
+    setMtName("");
+    setMtCountyId("");
+    setMtSourceType("swagit");
+    setMtSwagitUrl("");
+    setMtSwagitViewId("");
+    setMtYoutubePlaylistUrl("");
+    setMtTitleFilter("");
+  };
 
   const deleteMeetingTypeMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -264,8 +287,10 @@ export default function Admin() {
   const handleEditMeetingType = (mt: MeetingType) => {
     setMtName(mt.name);
     setMtCountyId(mt.countyId);
+    setMtSourceType((mt.sourceType as "swagit" | "youtube") || "swagit");
     setMtSwagitUrl(mt.swagitBaseUrl || "");
-    setMtSwagitViewId(mt.swagitViewId.toString());
+    setMtSwagitViewId(mt.swagitViewId?.toString() || "");
+    setMtYoutubePlaylistUrl(mt.youtubePlaylistUrl || "");
     setMtTitleFilter(mt.titleFilter || "");
     setEditingMtId(mt.id);
   };
@@ -542,28 +567,77 @@ export default function Admin() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="mt-swagit-url">Swagit Base URL</Label>
-                    <Input
-                      id="mt-swagit-url"
-                      value={mtSwagitUrl}
-                      onChange={(e) => setMtSwagitUrl(e.target.value)}
-                      placeholder="https://warrencountyva.new.swagit.com"
-                      required
-                      data-testid="input-mt-swagit-url"
-                    />
+                    <Label>Video Source</Label>
+                    <Select 
+                      value={mtSourceType} 
+                      onValueChange={(val) => {
+                        const newSourceType = val as "swagit" | "youtube";
+                        setMtSourceType(newSourceType);
+                        if (newSourceType === "swagit") {
+                          setMtYoutubePlaylistUrl("");
+                        } else {
+                          setMtSwagitUrl("");
+                          setMtSwagitViewId("");
+                        }
+                      }}
+                    >
+                      <SelectTrigger data-testid="select-mt-source-type">
+                        <SelectValue placeholder="Select source type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="swagit">Swagit</SelectItem>
+                        <SelectItem value="youtube">YouTube</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Choose where meeting videos are hosted
+                    </p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="mt-view-id">Swagit View ID</Label>
-                    <Input
-                      id="mt-view-id"
-                      type="number"
-                      value={mtSwagitViewId}
-                      onChange={(e) => setMtSwagitViewId(e.target.value)}
-                      placeholder="180"
-                      required
-                      data-testid="input-mt-view-id"
-                    />
-                  </div>
+                  
+                  {mtSourceType === "swagit" && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="mt-swagit-url">Swagit Base URL</Label>
+                        <Input
+                          id="mt-swagit-url"
+                          value={mtSwagitUrl}
+                          onChange={(e) => setMtSwagitUrl(e.target.value)}
+                          placeholder="https://warrencountyva.new.swagit.com"
+                          required
+                          data-testid="input-mt-swagit-url"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="mt-view-id">Swagit View ID</Label>
+                        <Input
+                          id="mt-view-id"
+                          value={mtSwagitViewId}
+                          onChange={(e) => setMtSwagitViewId(e.target.value)}
+                          placeholder="180"
+                          required
+                          data-testid="input-mt-view-id"
+                        />
+                      </div>
+                    </>
+                  )}
+                  
+                  {mtSourceType === "youtube" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="mt-youtube-url">YouTube Playlist URL</Label>
+                      <Input
+                        id="mt-youtube-url"
+                        value={mtYoutubePlaylistUrl}
+                        onChange={(e) => setMtYoutubePlaylistUrl(e.target.value)}
+                        placeholder="https://www.youtube.com/playlist?list=..."
+                        required
+                        data-testid="input-mt-youtube-url"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Enter the full YouTube playlist URL containing meeting videos
+                      </p>
+                    </div>
+                  )}
+                  
                   <div className="space-y-2">
                     <Label htmlFor="mt-title-filter">Title Filter (optional)</Label>
                     <Input
@@ -588,11 +662,7 @@ export default function Admin() {
                         variant="outline"
                         onClick={() => {
                           setEditingMtId(null);
-                          setMtName("");
-                          setMtCountyId("");
-                          setMtSwagitUrl("");
-                          setMtSwagitViewId("");
-                          setMtTitleFilter("");
+                          resetMeetingTypeForm();
                         }}
                         data-testid="button-cancel-mt"
                       >
@@ -615,8 +685,8 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>County</TableHead>
-                      <TableHead>Swagit URL</TableHead>
-                      <TableHead>View ID</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead>Source URL</TableHead>
                       <TableHead>Title Filter</TableHead>
                       <TableHead className="w-[100px]">Actions</TableHead>
                     </TableRow>
@@ -624,12 +694,21 @@ export default function Admin() {
                   <TableBody>
                     {meetingTypes.map((mt) => {
                       const county = counties.find(c => c.id === mt.countyId);
+                      const sourceUrl = mt.sourceType === "youtube" 
+                        ? mt.youtubePlaylistUrl 
+                        : `${mt.swagitBaseUrl} (ID: ${mt.swagitViewId || "—"})`;
                       return (
                         <TableRow key={mt.id}>
                           <TableCell>{mt.name}</TableCell>
                           <TableCell>{county?.name || "—"}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{mt.swagitBaseUrl || "—"}</TableCell>
-                          <TableCell>{mt.swagitViewId}</TableCell>
+                          <TableCell>
+                            <span className={`text-xs px-2 py-1 rounded ${mt.sourceType === "youtube" ? "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" : "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"}`}>
+                              {mt.sourceType === "youtube" ? "YouTube" : "Swagit"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate" title={sourceUrl || ""}>
+                            {sourceUrl || "—"}
+                          </TableCell>
                           <TableCell className="text-xs text-muted-foreground">{mt.titleFilter || "—"}</TableCell>
                           <TableCell>
                             <div className="flex gap-2">

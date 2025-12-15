@@ -74,10 +74,10 @@ const youtubePlaylistUrlValidation = z.string().trim().min(1, "YouTube Playlist 
 
 export const insertMeetingTypeSchema = createInsertSchema(meetingTypes).omit({ id: true }).extend({
   sourceType: sourceTypeEnum.default("swagit"),
-  swagitBaseUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
-  swagitViewId: z.string().trim().nullable().optional(),
-  youtubePlaylistUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
-  titleFilter: z.string().nullable().optional(),
+  swagitBaseUrl: z.string().trim().optional().nullable().transform(v => v === "" ? null : v).pipe(z.string().url("Must be a valid URL").nullable().optional()),
+  swagitViewId: z.string().trim().optional().nullable().transform(v => v === "" ? null : v),
+  youtubePlaylistUrl: z.string().trim().optional().nullable().transform(v => v === "" ? null : v).pipe(z.string().url("Must be a valid URL").nullable().optional()),
+  titleFilter: z.string().nullable().optional().transform(v => v === "" ? null : v),
 }).refine(
   (data) => {
     if (data.sourceType === "swagit") {
@@ -101,10 +101,10 @@ export const updateMeetingTypeSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty").optional(),
   countyId: z.string().trim().min(1, "County ID cannot be empty").optional(),
   sourceType: sourceTypeEnum.optional(),
-  swagitBaseUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
-  swagitViewId: z.string().trim().nullable().optional(),
-  youtubePlaylistUrl: z.string().trim().url("Must be a valid URL").nullable().optional(),
-  titleFilter: z.string().nullable().optional(),
+  swagitBaseUrl: z.string().trim().optional().nullable().transform(v => v === "" ? null : v).pipe(z.string().url("Must be a valid URL").nullable().optional()),
+  swagitViewId: z.string().trim().optional().nullable().transform(v => v === "" ? null : v),
+  youtubePlaylistUrl: z.string().trim().optional().nullable().transform(v => v === "" ? null : v).pipe(z.string().url("Must be a valid URL").nullable().optional()),
+  titleFilter: z.string().nullable().optional().transform(v => v === "" ? null : v),
 }).refine(
   (data) => {
     if (data.sourceType === "swagit") {
