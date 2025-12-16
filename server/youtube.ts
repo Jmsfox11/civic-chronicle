@@ -63,6 +63,39 @@ export class YouTubeService {
     }
   }
 
+  private parseDateFromTitle(title: string): Date | null {
+    // Try to parse dates in common formats from meeting titles
+    // Format: MM/DD/YYYY or MM-DD-YYYY
+    const dateMatch = title.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (dateMatch) {
+      const month = parseInt(dateMatch[1], 10) - 1;
+      const day = parseInt(dateMatch[2], 10);
+      const year = parseInt(dateMatch[3], 10);
+      const date = new Date(year, month, day);
+      if (!isNaN(date.getTime())) {
+        return date;
+      }
+    }
+    
+    // Format: Month DD, YYYY (e.g., "January 15, 2025")
+    const longDateMatch = title.match(/(\w+)\s+(\d{1,2}),?\s+(\d{4})/);
+    if (longDateMatch) {
+      const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 
+                          'july', 'august', 'september', 'october', 'november', 'december'];
+      const monthIndex = monthNames.indexOf(longDateMatch[1].toLowerCase());
+      if (monthIndex !== -1) {
+        const day = parseInt(longDateMatch[2], 10);
+        const year = parseInt(longDateMatch[3], 10);
+        const date = new Date(year, monthIndex, day);
+        if (!isNaN(date.getTime())) {
+          return date;
+        }
+      }
+    }
+    
+    return null;
+  }
+
   private async fetchPlaylistVideosFallback(playlistId: string, limit: number): Promise<YouTubeVideo[]> {
     try {
       const response = await axios.get(
@@ -76,7 +109,7 @@ export class YouTubeService {
       );
 
       const html = response.data;
-      const videos: YouTubeVideo[] = [];
+      const allVideos: YouTubeVideo[] = [];
 
       const videoPattern = /"videoId":"([a-zA-Z0-9_-]{11})"/g;
       const titlePattern = /"title":\{"runs":\[\{"text":"([^"]+)"\}\]/g;
@@ -85,22 +118,40 @@ export class YouTubeService {
       const titleMatches = [...html.matchAll(titlePattern)];
 
       const seenVideoIds = new Set<string>();
+      const now = new Date();
 
-      for (let i = 0; i < Math.min(videoMatches.length, limit * 3); i++) {
+      // Collect all videos first, then filter
+      for (let i = 0; i < videoMatches.length; i++) {
         const videoId = videoMatches[i]?.[1];
         if (videoId && !seenVideoIds.has(videoId) && videoId.length === 11) {
           seenVideoIds.add(videoId);
-          videos.push({
+          const title = titleMatches[allVideos.length]?.[1] || `Video ${allVideos.length + 1}`;
+          const parsedDate = this.parseDateFromTitle(title);
+          
+          allVideos.push({
             videoId,
-            title: titleMatches[videos.length]?.[1] || `Video ${videos.length + 1}`,
-            publishedAt: new Date(),
+            title,
+            publishedAt: parsedDate || new Date(),
             thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
           });
-          if (videos.length >= limit) break;
         }
       }
 
-      console.log(`Fetched ${videos.length} videos from YouTube playlist (fallback method)`);
+      // Filter out future meetings (scheduled but not yet occurred)
+      const pastVideos = allVideos.filter(video => {
+        const parsedDate = this.parseDateFromTitle(video.title);
+        if (parsedDate && parsedDate > now) {
+          console.log(`Skipping future/scheduled meeting: ${video.title} (${parsedDate.toDateString()})`);
+          return false;
+        }
+        return true;
+      });
+
+      // Sort by date descending (most recent first) and take the requested limit
+      pastVideos.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+      const videos = pastVideos.slice(0, limit);
+
+      console.log(`Fetched ${allVideos.length} total videos, ${pastVideos.length} past meetings, returning ${videos.length} (fallback method)`);
       return videos;
     } catch (error) {
       console.error("Error with fallback YouTube fetch:", error);
