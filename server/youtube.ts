@@ -1,4 +1,5 @@
 import axios from "axios";
+import { YoutubeTranscript } from "youtube-transcript";
 
 interface YouTubeVideo {
   videoId: string;
@@ -235,120 +236,36 @@ export class YouTubeService {
     try {
       console.log(`Fetching transcript for YouTube video: ${videoId}`);
       
-      const watchPageResponse = await axios.get(
-        `https://www.youtube.com/watch?v=${videoId}`,
-        {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept-Language": "en-US,en;q=0.9",
-          },
-        }
-      );
+      // Use the youtube-transcript package which handles YouTube's format changes
+      const transcriptItems = await YoutubeTranscript.fetchTranscript(videoId, {
+        lang: 'en',
+      });
 
-      const html = watchPageResponse.data;
-
-      const captionTrackMatch = html.match(/"captionTracks":\s*\[(.*?)\]/);
-      if (!captionTrackMatch) {
-        console.log(`No captions found for video ${videoId}`);
+      if (!transcriptItems || transcriptItems.length === 0) {
+        console.log(`No transcript items found for video ${videoId}`);
         return "Transcript not available - no captions found for this video";
       }
 
-      const captionTracksJson = `[${captionTrackMatch[1]}]`;
-      let captionTracks;
-      try {
-        captionTracks = JSON.parse(captionTracksJson);
-      } catch {
-        console.log(`Failed to parse caption tracks for video ${videoId}`);
-        return "Transcript not available - failed to parse captions";
+      // Combine all transcript segments into a single string
+      const fullTranscript = transcriptItems
+        .map(item => item.text)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      console.log(`Transcript fetched successfully: ${fullTranscript.length} characters`);
+      return fullTranscript || "Transcript not available";
+    } catch (error: any) {
+      // Handle specific error cases
+      if (error.message?.includes('disabled') || error.message?.includes('Transcript is disabled')) {
+        console.log(`Transcripts are disabled for video ${videoId}`);
+        return "Transcript not available - transcripts are disabled for this video";
       }
-
-      const englishTrack = captionTracks.find(
-        (track: any) =>
-          track.languageCode === "en" ||
-          track.languageCode?.startsWith("en-")
-      ) || captionTracks[0];
-
-      if (!englishTrack || !englishTrack.baseUrl) {
-        return "Transcript not available - no suitable caption track found";
+      if (error.message?.includes('No transcript') || error.message?.includes('Could not get')) {
+        console.log(`No transcript available for video ${videoId}`);
+        return "Transcript not available - no captions found for this video";
       }
-
-      // Decode the URL and request JSON format (srv3)
-      let captionUrl = englishTrack.baseUrl.replace(/\\u0026/g, "&");
-      
-      // Try JSON format first (srv3), which is YouTube's current format
-      const jsonUrl = captionUrl + "&fmt=json3";
-      
-      try {
-        const jsonResponse = await axios.get(jsonUrl, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-          },
-        });
-
-        const transcriptData = jsonResponse.data;
-        const transcriptLines: string[] = [];
-
-        // Parse JSON format - events contain segments with text
-        if (transcriptData.events) {
-          for (const event of transcriptData.events) {
-            if (event.segs) {
-              for (const seg of event.segs) {
-                if (seg.utf8 && seg.utf8.trim()) {
-                  transcriptLines.push(seg.utf8.trim());
-                }
-              }
-            }
-          }
-        }
-
-        const fullTranscript = transcriptLines.join(" ").replace(/\s+/g, " ").trim();
-        
-        if (fullTranscript.length > 0) {
-          console.log(`Transcript fetched successfully (JSON format): ${fullTranscript.length} characters`);
-          return fullTranscript;
-        }
-      } catch (jsonError) {
-        console.log(`JSON format failed, trying XML format for video ${videoId}`);
-      }
-
-      // Fallback to XML format
-      const transcriptResponse = await axios.get(captionUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; MeetingTracker/1.0)",
-        },
-      });
-
-      const transcriptData = transcriptResponse.data;
-      
-      // Check if response is XML
-      if (typeof transcriptData === 'string' && transcriptData.includes('<text')) {
-        const transcriptLines: string[] = [];
-        const textPattern = /<text[^>]*>([^<]*)<\/text>/g;
-        let match;
-        
-        while ((match = textPattern.exec(transcriptData)) !== null) {
-          const text = match[1]
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/\n/g, " ")
-            .trim();
-          if (text) {
-            transcriptLines.push(text);
-          }
-        }
-
-        const fullTranscript = transcriptLines.join(" ");
-        console.log(`Transcript fetched successfully (XML format): ${fullTranscript.length} characters`);
-        return fullTranscript || "Transcript not available";
-      }
-
-      console.log(`Could not parse transcript for video ${videoId}`);
-      return "Transcript not available - unrecognized format";
-    } catch (error) {
-      console.error(`Error fetching transcript for video ${videoId}:`, error);
+      console.error(`Error fetching transcript for video ${videoId}:`, error.message || error);
       return "Error fetching transcript";
     }
   }
