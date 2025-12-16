@@ -57,8 +57,49 @@ export class AIService {
       }
     }
 
+    // If no structured sections found, split large transcripts into chunks
+    // to ensure the entire meeting is analyzed
     if (structured.length === 0) {
-      structured.push({ header: "General Discussion", body: transcript.trim() });
+      const CHUNK_SIZE = 7000; // Slightly less than the 8000 limit to leave room
+      const trimmedTranscript = transcript.trim();
+      
+      if (trimmedTranscript.length <= CHUNK_SIZE) {
+        structured.push({ header: "General Discussion", body: trimmedTranscript });
+      } else {
+        // Split into multiple chunks for full coverage
+        let partNumber = 1;
+        let start = 0;
+        
+        while (start < trimmedTranscript.length) {
+          let end = Math.min(start + CHUNK_SIZE, trimmedTranscript.length);
+          
+          // Try to break at a sentence boundary if not at the end
+          if (end < trimmedTranscript.length) {
+            const chunk = trimmedTranscript.slice(start, end);
+            const lastPeriod = chunk.lastIndexOf('. ');
+            const lastQuestion = chunk.lastIndexOf('? ');
+            const lastExclamation = chunk.lastIndexOf('! ');
+            const breakPoint = Math.max(lastPeriod, lastQuestion, lastExclamation);
+            
+            if (breakPoint > CHUNK_SIZE * 0.5) {
+              end = start + breakPoint + 2; // Include the punctuation and space
+            }
+          }
+          
+          const chunkText = trimmedTranscript.slice(start, end).trim();
+          if (chunkText.length > 0) {
+            structured.push({ 
+              header: `Meeting Part ${partNumber}`, 
+              body: chunkText 
+            });
+            partNumber++;
+          }
+          
+          start = end;
+        }
+        
+        console.log(`  Split unstructured transcript into ${structured.length} parts for analysis`);
+      }
     }
 
     return structured;
