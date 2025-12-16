@@ -1,5 +1,5 @@
 import axios from "axios";
-import { YoutubeTranscript } from "youtube-transcript";
+import { YoutubeTranscript } from "@danielxceron/youtube-transcript";
 
 interface YouTubeVideo {
   videoId: string;
