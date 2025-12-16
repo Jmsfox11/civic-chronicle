@@ -239,7 +239,7 @@ export class YouTubeService {
         `https://www.youtube.com/watch?v=${videoId}`,
         {
           headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9",
           },
         }
@@ -272,35 +272,81 @@ export class YouTubeService {
         return "Transcript not available - no suitable caption track found";
       }
 
-      const captionUrl = englishTrack.baseUrl.replace(/\\u0026/g, "&");
+      // Decode the URL and request JSON format (srv3)
+      let captionUrl = englishTrack.baseUrl.replace(/\\u0026/g, "&");
+      
+      // Try JSON format first (srv3), which is YouTube's current format
+      const jsonUrl = captionUrl + "&fmt=json3";
+      
+      try {
+        const jsonResponse = await axios.get(jsonUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          },
+        });
+
+        const transcriptData = jsonResponse.data;
+        const transcriptLines: string[] = [];
+
+        // Parse JSON format - events contain segments with text
+        if (transcriptData.events) {
+          for (const event of transcriptData.events) {
+            if (event.segs) {
+              for (const seg of event.segs) {
+                if (seg.utf8 && seg.utf8.trim()) {
+                  transcriptLines.push(seg.utf8.trim());
+                }
+              }
+            }
+          }
+        }
+
+        const fullTranscript = transcriptLines.join(" ").replace(/\s+/g, " ").trim();
+        
+        if (fullTranscript.length > 0) {
+          console.log(`Transcript fetched successfully (JSON format): ${fullTranscript.length} characters`);
+          return fullTranscript;
+        }
+      } catch (jsonError) {
+        console.log(`JSON format failed, trying XML format for video ${videoId}`);
+      }
+
+      // Fallback to XML format
       const transcriptResponse = await axios.get(captionUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (compatible; MeetingTracker/1.0)",
         },
       });
 
-      const transcriptXml = transcriptResponse.data;
-      const textMatches = transcriptXml.matchAll(/<text[^>]*>([^<]*)<\/text>/g);
+      const transcriptData = transcriptResponse.data;
       
-      const transcriptLines: string[] = [];
-      for (const match of textMatches) {
-        const text = match[1]
-          .replace(/&amp;/g, "&")
-          .replace(/&lt;/g, "<")
-          .replace(/&gt;/g, ">")
-          .replace(/&quot;/g, '"')
-          .replace(/&#39;/g, "'")
-          .replace(/\n/g, " ")
-          .trim();
-        if (text) {
-          transcriptLines.push(text);
+      // Check if response is XML
+      if (typeof transcriptData === 'string' && transcriptData.includes('<text')) {
+        const transcriptLines: string[] = [];
+        const textPattern = /<text[^>]*>([^<]*)<\/text>/g;
+        let match;
+        
+        while ((match = textPattern.exec(transcriptData)) !== null) {
+          const text = match[1]
+            .replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/\n/g, " ")
+            .trim();
+          if (text) {
+            transcriptLines.push(text);
+          }
         }
+
+        const fullTranscript = transcriptLines.join(" ");
+        console.log(`Transcript fetched successfully (XML format): ${fullTranscript.length} characters`);
+        return fullTranscript || "Transcript not available";
       }
 
-      const fullTranscript = transcriptLines.join(" ");
-      console.log(`Transcript fetched successfully: ${fullTranscript.length} characters`);
-      
-      return fullTranscript || "Transcript not available";
+      console.log(`Could not parse transcript for video ${videoId}`);
+      return "Transcript not available - unrecognized format";
     } catch (error) {
       console.error(`Error fetching transcript for video ${videoId}:`, error);
       return "Error fetching transcript";
