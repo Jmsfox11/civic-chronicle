@@ -581,11 +581,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Title filter matched ${filteredVideos.length} of ${allVideos.length} videos`);
     }
 
-    // Take only the requested count
-    const videos = filteredVideos.slice(0, count);
-    let processedCount = 0;
+    // Keep trying videos until we've synced the requested count (or run out of videos)
+    let syncedCount = 0;
 
-    for (const video of videos) {
+    for (const video of filteredVideos) {
+      // Stop once we've synced enough meetings
+      if (syncedCount >= count) {
+        break;
+      }
+
       if (existingVideoIds.has(video.videoId)) {
         console.log(`YouTube video ${video.videoId} already exists, skipping`);
         continue;
@@ -622,7 +626,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       await generateAndStoreEmbeddings(meeting.id, video.title, transcript);
+      syncedCount++;
+      console.log(`Successfully synced meeting ${syncedCount}/${count}: ${video.title}`);
     }
+
+    console.log(`YouTube sync complete: ${syncedCount} meetings synced out of ${count} requested`);
   }
 
   async function generateAndStoreEmbeddings(meetingId: string, title: string, transcript: string) {
