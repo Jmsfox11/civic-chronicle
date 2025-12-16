@@ -1,4 +1,4 @@
-import { Switch, Route, Link } from "wouter";
+import { Switch, Route, Link, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -32,6 +32,7 @@ function Router({ selectedMeetingTypeId }: { selectedMeetingTypeId: string | nul
 
 function AppContent() {
   const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState<string | null>(null);
+  const [, setLocation] = useLocation();
 
   const { data: states = [], isLoading: statesLoading } = useQuery<State[]>({
     queryKey: ["/api/states"],
@@ -53,6 +54,7 @@ function AppContent() {
   const handleSelectMeetingType = (countyId: string, meetingTypeId: string) => {
     console.log("Selected:", countyId, meetingTypeId);
     setSelectedMeetingTypeId(meetingTypeId);
+    setLocation("/");
   };
 
   const handleSetupComplete = () => {
