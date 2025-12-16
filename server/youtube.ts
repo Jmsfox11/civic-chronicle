@@ -145,6 +145,8 @@ export class YouTubeService {
         }
 
         // Extract videos from the playlist renderer
+        // YouTube playlists are already ordered (typically newest first), so preserve that order
+        let playlistIndex = 0;
         for (const item of playlistRenderer.contents) {
           const videoRenderer = item.playlistVideoRenderer;
           if (!videoRenderer) continue;
@@ -156,12 +158,18 @@ export class YouTubeService {
 
           const parsedDate = this.parseDateFromTitle(title);
           
+          // Use a sentinel date far in the past for videos without dates, 
+          // but offset by index to preserve original playlist order
+          const epochBase = new Date(0);
+          const fallbackDate = parsedDate || new Date(epochBase.getTime() - playlistIndex);
+          
           allVideos.push({
             videoId,
             title,
-            publishedAt: parsedDate || new Date(),
+            publishedAt: fallbackDate,
             thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
           });
+          playlistIndex++;
         }
 
         console.log(`Parsed ${allVideos.length} videos from playlist ytInitialData`);
@@ -181,7 +189,8 @@ export class YouTubeService {
         return true;
       });
 
-      // Sort by date descending (most recent first) and take the requested limit
+      // Sort by date descending (most recent first) - videos without parsed dates
+      // will be at the end due to their epoch-based sentinel dates
       pastVideos.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
       const videos = pastVideos.slice(0, limit);
 
@@ -195,7 +204,7 @@ export class YouTubeService {
 
   // Simple fallback extraction when ytInitialData parsing fails
   private simplePlaylistExtract(html: string, limit: number): YouTubeVideo[] {
-    const videos: YouTubeVideo[] = [];
+    const allVideos: YouTubeVideo[] = [];
     const now = new Date();
     const seenVideoIds = new Set<string>();
     
@@ -203,6 +212,7 @@ export class YouTubeService {
     const playlistVideoPattern = /"playlistVideoRenderer":\s*\{[^}]*"videoId":"([a-zA-Z0-9_-]{11})"[^}]*"title":\{"runs":\[\{"text":"([^"]+)"\}/g;
     
     let match;
+    let playlistIndex = 0;
     while ((match = playlistVideoPattern.exec(html)) !== null) {
       const videoId = match[1];
       const title = match[2];
@@ -218,17 +228,26 @@ export class YouTubeService {
         continue;
       }
       
-      videos.push({
+      // Use a sentinel date far in the past for videos without dates,
+      // but offset by index to preserve original playlist order
+      const epochBase = new Date(0);
+      const fallbackDate = parsedDate || new Date(epochBase.getTime() - playlistIndex);
+      
+      allVideos.push({
         videoId,
         title,
-        publishedAt: parsedDate || new Date(),
+        publishedAt: fallbackDate,
         thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
       });
-      
-      if (videos.length >= limit) break;
+      playlistIndex++;
     }
     
-    console.log(`Simple extraction found ${videos.length} playlist videos`);
+    // Sort by date descending (most recent first) - videos without parsed dates
+    // will be at the end due to their epoch-based sentinel dates
+    allVideos.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+    const videos = allVideos.slice(0, limit);
+    
+    console.log(`Simple extraction found ${allVideos.length} total videos, returning ${videos.length}`);
     return videos;
   }
 
