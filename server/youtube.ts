@@ -102,30 +102,57 @@ export class YouTubeService {
         `https://www.youtube.com/playlist?list=${playlistId}`,
         {
           headers: {
-            "User-Agent": "Mozilla/5.0 (compatible; MeetingTracker/1.0)",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           },
         }
       );
 
       const html = response.data;
       const allVideos: YouTubeVideo[] = [];
-
-      const videoPattern = /"videoId":"([a-zA-Z0-9_-]{11})"/g;
-      const titlePattern = /"title":\{"runs":\[\{"text":"([^"]+)"\}\]/g;
-
-      const videoMatches = [...html.matchAll(videoPattern)];
-      const titleMatches = [...html.matchAll(titlePattern)];
-
-      const seenVideoIds = new Set<string>();
       const now = new Date();
 
-      // Collect all videos first, then filter
-      for (let i = 0; i < videoMatches.length; i++) {
-        const videoId = videoMatches[i]?.[1];
-        if (videoId && !seenVideoIds.has(videoId) && videoId.length === 11) {
-          seenVideoIds.add(videoId);
-          const title = titleMatches[allVideos.length]?.[1] || `Video ${allVideos.length + 1}`;
+      // Extract ytInitialData JSON from the page - this contains the actual playlist data
+      const ytInitialDataMatch = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+      if (!ytInitialDataMatch) {
+        console.log("Could not find ytInitialData in page, falling back to simple extraction");
+        return this.simplePlaylistExtract(html, limit);
+      }
+
+      try {
+        const ytData = JSON.parse(ytInitialDataMatch[1]);
+        
+        // Navigate to playlist contents - the structure is:
+        // contents.twoColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.sectionListRenderer.contents[0].itemSectionRenderer.contents[0].playlistVideoListRenderer.contents
+        const tabs = ytData?.contents?.twoColumnBrowseResultsRenderer?.tabs;
+        if (!tabs || !tabs[0]) {
+          console.log("Could not find tabs in ytInitialData");
+          return this.simplePlaylistExtract(html, limit);
+        }
+
+        const sectionContents = tabs[0]?.tabRenderer?.content?.sectionListRenderer?.contents;
+        if (!sectionContents || !sectionContents[0]) {
+          console.log("Could not find section contents in ytInitialData");
+          return this.simplePlaylistExtract(html, limit);
+        }
+
+        const playlistRenderer = sectionContents[0]?.itemSectionRenderer?.contents?.[0]?.playlistVideoListRenderer;
+        if (!playlistRenderer || !playlistRenderer.contents) {
+          console.log("Could not find playlistVideoListRenderer in ytInitialData");
+          return this.simplePlaylistExtract(html, limit);
+        }
+
+        // Extract videos from the playlist renderer
+        for (const item of playlistRenderer.contents) {
+          const videoRenderer = item.playlistVideoRenderer;
+          if (!videoRenderer) continue;
+
+          const videoId = videoRenderer.videoId;
+          const title = videoRenderer.title?.runs?.[0]?.text || `Video`;
+          
+          if (!videoId || videoId.length !== 11) continue;
+
           const parsedDate = this.parseDateFromTitle(title);
           
           allVideos.push({
@@ -135,6 +162,12 @@ export class YouTubeService {
             thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
           });
         }
+
+        console.log(`Parsed ${allVideos.length} videos from playlist ytInitialData`);
+
+      } catch (parseError) {
+        console.log("Error parsing ytInitialData, falling back to simple extraction:", parseError);
+        return this.simplePlaylistExtract(html, limit);
       }
 
       // Filter out future meetings (scheduled but not yet occurred)
@@ -157,6 +190,45 @@ export class YouTubeService {
       console.error("Error with fallback YouTube fetch:", error);
       throw new Error("Failed to fetch YouTube playlist videos");
     }
+  }
+
+  // Simple fallback extraction when ytInitialData parsing fails
+  private simplePlaylistExtract(html: string, limit: number): YouTubeVideo[] {
+    const videos: YouTubeVideo[] = [];
+    const now = new Date();
+    const seenVideoIds = new Set<string>();
+    
+    // Look for playlistVideoRenderer patterns specifically
+    const playlistVideoPattern = /"playlistVideoRenderer":\s*\{[^}]*"videoId":"([a-zA-Z0-9_-]{11})"[^}]*"title":\{"runs":\[\{"text":"([^"]+)"\}/g;
+    
+    let match;
+    while ((match = playlistVideoPattern.exec(html)) !== null) {
+      const videoId = match[1];
+      const title = match[2];
+      
+      if (!videoId || seenVideoIds.has(videoId)) continue;
+      seenVideoIds.add(videoId);
+      
+      const parsedDate = this.parseDateFromTitle(title);
+      
+      // Skip future meetings
+      if (parsedDate && parsedDate > now) {
+        console.log(`Skipping future/scheduled meeting: ${title} (${parsedDate.toDateString()})`);
+        continue;
+      }
+      
+      videos.push({
+        videoId,
+        title,
+        publishedAt: parsedDate || new Date(),
+        thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
+      });
+      
+      if (videos.length >= limit) break;
+    }
+    
+    console.log(`Simple extraction found ${videos.length} playlist videos`);
+    return videos;
   }
 
   async fetchTranscript(videoId: string): Promise<string> {
