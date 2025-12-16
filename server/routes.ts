@@ -561,19 +561,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return;
     }
 
-    const videos = await youtubeService.fetchPlaylistVideos(meetingType.youtubePlaylistUrl, count);
+    // Fetch extra videos to account for filtering - fetch up to 50 to find enough matches
+    const fetchCount = meetingType.titleFilter ? Math.max(count * 5, 50) : count;
+    const allVideos = await youtubeService.fetchPlaylistVideos(meetingType.youtubePlaylistUrl, fetchCount);
     
     const existingMeetings = await storage.getMeetingsByType(meetingType.id);
     const existingVideoIds = new Set(existingMeetings.map(m => m.videoId));
 
+    // Filter videos by title if filter is set
+    let filteredVideos = allVideos;
+    if (meetingType.titleFilter) {
+      filteredVideos = allVideos.filter(video => {
+        const matches = video.title.toLowerCase().includes(meetingType.titleFilter!.toLowerCase());
+        if (!matches) {
+          console.log(`YouTube video "${video.title}" doesn't match filter "${meetingType.titleFilter}", skipping`);
+        }
+        return matches;
+      });
+      console.log(`Title filter matched ${filteredVideos.length} of ${allVideos.length} videos`);
+    }
+
+    // Take only the requested count
+    const videos = filteredVideos.slice(0, count);
+    let processedCount = 0;
+
     for (const video of videos) {
       if (existingVideoIds.has(video.videoId)) {
         console.log(`YouTube video ${video.videoId} already exists, skipping`);
-        continue;
-      }
-
-      if (meetingType.titleFilter && !video.title.toLowerCase().includes(meetingType.titleFilter.toLowerCase())) {
-        console.log(`YouTube video ${video.title} doesn't match filter, skipping`);
         continue;
       }
 
