@@ -14,7 +14,7 @@ Preferred communication style: Simple, everyday language.
 - **State Management**: TanStack Query for server state, React hooks for local state, React Hook Form with Zod for form validation.
 - **Data Visualization**: Recharts for keyword frequency and trend analysis.
 - **Hierarchical Navigation**: Sidebar displays `State -> County -> Meeting Type` structure with collapsible elements.
-- **Admin UI**: Tabbed interface for managing states, counties, and meeting types. Supports configuring video sources (Swagit or YouTube) per meeting type with conditional field rendering.
+- **Admin UI**: Tabbed interface for managing states, counties, and meeting types. Supports configuring video sources (Swagit or YouTube) per meeting type with conditional field rendering. Includes a "Sync Meetings" tab with configurable sync options: meeting count (1-12 most recent) and scope filtering (all, by state, by county, or specific meeting type).
 
 ### Backend Architecture
 - **Server**: Express.js REST API on Node.js with TypeScript.
