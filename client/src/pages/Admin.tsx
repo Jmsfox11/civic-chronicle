@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MapPin, Building2, FileText, Pencil, Trash2, Plus } from "lucide-react";
+import { MapPin, Building2, FileText, Pencil, Trash2, Plus, RefreshCw } from "lucide-react";
 import type { State, County, MeetingType } from "@shared/schema";
 
 export default function Admin() {
@@ -35,6 +35,13 @@ export default function Admin() {
   const [mtYoutubePlaylistUrl, setMtYoutubePlaylistUrl] = useState("");
   const [mtTitleFilter, setMtTitleFilter] = useState("");
   const [editingMtId, setEditingMtId] = useState<string | null>(null);
+
+  // Sync configuration
+  const [syncCount, setSyncCount] = useState("6");
+  const [syncScope, setSyncScope] = useState<"all" | "state" | "county" | "meetingType">("all");
+  const [syncStateId, setSyncStateId] = useState("");
+  const [syncCountyId, setSyncCountyId] = useState("");
+  const [syncMeetingTypeId, setSyncMeetingTypeId] = useState("");
 
   // Fetch data
   const { data: states = [] } = useQuery<State[]>({
@@ -244,6 +251,40 @@ export default function Admin() {
     },
   });
 
+  // Sync mutation
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const payload: Record<string, unknown> = {
+        count: parseInt(syncCount, 10),
+        scope: syncScope,
+      };
+      if (syncScope === "state" && syncStateId) {
+        payload.stateId = syncStateId;
+      } else if (syncScope === "county" && syncCountyId) {
+        payload.countyId = syncCountyId;
+      } else if (syncScope === "meetingType" && syncMeetingTypeId) {
+        payload.meetingTypeId = syncMeetingTypeId;
+      }
+      const res = await apiRequest("POST", "/api/sync", payload);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
+      toast({ title: "Success", description: "Sync completed successfully" });
+    },
+    onError: () => {
+      toast({ variant: "destructive", title: "Error", description: "Sync failed. Check server logs for details." });
+    },
+  });
+
+  // Filtered options for sync scope
+  const countiesForSyncState = syncStateId 
+    ? counties.filter(c => c.stateId === syncStateId) 
+    : counties;
+  const meetingTypesForSyncCounty = syncCountyId 
+    ? meetingTypes.filter(mt => mt.countyId === syncCountyId) 
+    : meetingTypes;
+
   // Handlers
   const handleStateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,6 +357,10 @@ export default function Admin() {
             <TabsTrigger value="meeting-types" data-testid="tab-meeting-types">
               <FileText className="h-4 w-4 mr-2" />
               Meeting Types
+            </TabsTrigger>
+            <TabsTrigger value="sync" data-testid="tab-sync">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Sync Meetings
             </TabsTrigger>
           </TabsList>
         </div>
@@ -735,6 +780,151 @@ export default function Admin() {
                     })}
                   </TableBody>
                 </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="sync" className="mt-0 space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Sync Meetings</CardTitle>
+                <CardDescription>
+                  Fetch and process new meetings from video sources. Meetings are only summarized once - 
+                  previously synced meetings will be skipped.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Number of Meetings</Label>
+                      <Select value={syncCount} onValueChange={setSyncCount}>
+                        <SelectTrigger data-testid="select-sync-count">
+                          <SelectValue placeholder="Select count" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                            <SelectItem key={n} value={n.toString()}>
+                              {n} most recent
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        How many recent meetings to check from each source
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Sync Scope</Label>
+                      <Select 
+                        value={syncScope} 
+                        onValueChange={(val) => {
+                          setSyncScope(val as typeof syncScope);
+                          setSyncStateId("");
+                          setSyncCountyId("");
+                          setSyncMeetingTypeId("");
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-sync-scope">
+                          <SelectValue placeholder="Select scope" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Meeting Types</SelectItem>
+                          <SelectItem value="state">By State</SelectItem>
+                          <SelectItem value="county">By County</SelectItem>
+                          <SelectItem value="meetingType">Specific Meeting Type</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Which meeting types to sync
+                      </p>
+                    </div>
+                  </div>
+
+                  {syncScope === "state" && (
+                    <div className="space-y-2">
+                      <Label>Select State</Label>
+                      <Select value={syncStateId} onValueChange={setSyncStateId}>
+                        <SelectTrigger data-testid="select-sync-state">
+                          <SelectValue placeholder="Choose a state" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {states.map((state) => (
+                            <SelectItem key={state.id} value={state.id}>
+                              {state.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {syncScope === "county" && (
+                    <div className="space-y-2">
+                      <Label>Select County</Label>
+                      <Select value={syncCountyId} onValueChange={setSyncCountyId}>
+                        <SelectTrigger data-testid="select-sync-county">
+                          <SelectValue placeholder="Choose a county" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {counties.map((county) => {
+                            const state = states.find(s => s.id === county.stateId);
+                            return (
+                              <SelectItem key={county.id} value={county.id}>
+                                {county.name}{state ? ` (${state.abbreviation})` : ""}
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {syncScope === "meetingType" && (
+                    <div className="space-y-2">
+                      <Label>Select Meeting Type</Label>
+                      <Select value={syncMeetingTypeId} onValueChange={setSyncMeetingTypeId}>
+                        <SelectTrigger data-testid="select-sync-meeting-type">
+                          <SelectValue placeholder="Choose a meeting type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {meetingTypes.map((mt) => {
+                            const county = counties.find(c => c.id === mt.countyId);
+                            return (
+                              <SelectItem key={mt.id} value={mt.id}>
+                                {mt.name}{county ? ` - ${county.name}` : ""}
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  <Button 
+                    onClick={() => syncMutation.mutate()} 
+                    disabled={syncMutation.isPending || 
+                      (syncScope === "state" && !syncStateId) ||
+                      (syncScope === "county" && !syncCountyId) ||
+                      (syncScope === "meetingType" && !syncMeetingTypeId)
+                    }
+                    className="w-full"
+                    data-testid="button-start-sync"
+                  >
+                    {syncMutation.isPending ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Syncing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Start Sync
+                      </>
+                    )}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

@@ -422,9 +422,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/sync", async (req, res) => {
     try {
-      const { meetingTypeId } = req.body;
-      console.log("Starting manual sync...", meetingTypeId ? `for meeting type: ${meetingTypeId}` : "for all meeting types");
-      await syncMeetings(meetingTypeId);
+      const { count = 6, scope = "all", stateId, countyId, meetingTypeId } = req.body;
+      const meetingCount = Math.min(Math.max(1, parseInt(count, 10) || 6), 12);
+      
+      console.log(`Starting manual sync: count=${meetingCount}, scope=${scope}`);
+      await syncMeetings({ count: meetingCount, scope, stateId, countyId, meetingTypeId });
       res.json({ success: true, message: "Sync completed" });
     } catch (error) {
       console.error("Sync error:", error);
@@ -432,19 +434,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  async function syncMeetings(meetingTypeId?: string) {
+  interface SyncOptions {
+    count: number;
+    scope: "all" | "state" | "county" | "meetingType";
+    stateId?: string;
+    countyId?: string;
+    meetingTypeId?: string;
+  }
+
+  async function syncMeetings(options: SyncOptions) {
+    const { count, scope, stateId, countyId, meetingTypeId } = options;
+    
     try {
       console.log("Syncing meetings...");
       
       let meetingTypesToSync: Array<{ id: string; name: string; sourceType: string; swagitBaseUrl: string | null; swagitViewId: string | null; youtubePlaylistUrl: string | null; titleFilter: string | null; countyId: string }> = [];
       
-      if (meetingTypeId) {
+      if (scope === "meetingType" && meetingTypeId) {
         const meetingType = await storage.getMeetingType(meetingTypeId);
         if (!meetingType) {
           console.log(`Meeting type ${meetingTypeId} not found`);
           return;
         }
         meetingTypesToSync = [meetingType];
+      } else if (scope === "county" && countyId) {
+        const types = await storage.getMeetingTypesByCounty(countyId);
+        meetingTypesToSync.push(...types);
+      } else if (scope === "state" && stateId) {
+        const countiesInState = await storage.getCountiesByState(stateId);
+        for (const county of countiesInState) {
+          const types = await storage.getMeetingTypesByCounty(county.id);
+          meetingTypesToSync.push(...types);
+        }
       } else {
         const counties = await storage.getAllCounties();
         if (counties.length === 0) {
@@ -457,6 +478,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      console.log(`Found ${meetingTypesToSync.length} meeting types to sync`);
+
       for (const meetingType of meetingTypesToSync) {
         const county = await storage.getCounty(meetingType.countyId);
         if (!county) {
@@ -465,12 +488,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         const sourceType = meetingType.sourceType || "swagit";
-        console.log(`Fetching meetings for ${county.name} - ${meetingType.name} (source: ${sourceType})`);
+        console.log(`Fetching ${count} meetings for ${county.name} - ${meetingType.name} (source: ${sourceType})`);
 
         if (sourceType === "youtube") {
-          await syncYouTubeMeetings(meetingType, county.name);
+          await syncYouTubeMeetings(meetingType, county.name, count);
         } else {
-          await syncSwagitMeetings(meetingType, county.name);
+          await syncSwagitMeetings(meetingType, county.name, count);
         }
       }
 
@@ -481,7 +504,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
-  async function syncSwagitMeetings(meetingType: { id: string; name: string; swagitBaseUrl: string | null; swagitViewId: string | null; titleFilter: string | null }, countyName: string) {
+  async function syncSwagitMeetings(meetingType: { id: string; name: string; swagitBaseUrl: string | null; swagitViewId: string | null; titleFilter: string | null }, countyName: string, count: number = 6) {
     if (!meetingType.swagitBaseUrl || !meetingType.swagitViewId) {
       console.log(`Swagit configuration missing for meeting type ${meetingType.id}`);
       return;
@@ -490,7 +513,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const scrapedMeetings = await scraper.fetchMeetingList(
       meetingType.swagitBaseUrl,
       meetingType.swagitViewId,
-      12,
+      count,
       meetingType.titleFilter || undefined
     );
 
@@ -532,13 +555,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
-  async function syncYouTubeMeetings(meetingType: { id: string; name: string; youtubePlaylistUrl: string | null; titleFilter: string | null }, countyName: string) {
+  async function syncYouTubeMeetings(meetingType: { id: string; name: string; youtubePlaylistUrl: string | null; titleFilter: string | null }, countyName: string, count: number = 6) {
     if (!meetingType.youtubePlaylistUrl) {
       console.log(`YouTube playlist URL missing for meeting type ${meetingType.id}`);
       return;
     }
 
-    const videos = await youtubeService.fetchPlaylistVideos(meetingType.youtubePlaylistUrl, 12);
+    const videos = await youtubeService.fetchPlaylistVideos(meetingType.youtubePlaylistUrl, count);
     
     const existingMeetings = await storage.getMeetingsByType(meetingType.id);
     const existingVideoIds = new Set(existingMeetings.map(m => m.videoId));
@@ -606,7 +629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   cron.schedule('0 0 * * 0', async () => {
     console.log("Running weekly sync at", new Date().toISOString());
     try {
-      await syncMeetings();
+      await syncMeetings({ count: 6, scope: "all" });
     } catch (error) {
       console.error("Weekly sync failed:", error);
     }
@@ -641,7 +664,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log("Starting sync...");
-      await syncMeetings();
+      await syncMeetings({ count: 6, scope: "all" });
       console.log("Sync complete");
 
       res.json({ success: true, county });
